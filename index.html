@@ -241,6 +241,29 @@ main.studying{grid-template-rows:auto auto;gap:12px}
 .scoreCards>div>div{font-size:clamp(11px,9.5cqw,13px);gap:2px;white-space:nowrap}
 .scoreCards strong{font-size:clamp(13px,11.5cqw,17px)}
 .scoreCards small{font-size:clamp(10px,8.4cqw,12px);white-space:normal;letter-spacing:-.3px}
+#difficulty,.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#difficulty .option,.choices .option{font-size:17px;min-height:42px}
+.profileBar,.ratingCards>div{background:#211b43;border:2px solid #61528e;border-radius:6px}
+.profileBar{display:flex;align-items:center;gap:8px;color:#e2d7ff;font-size:14px;padding:9px 12px;margin:0 0 14px}
+.profileBar b{color:var(--gold);font-size:20px}
+.profileBar small{margin-left:auto}
+dialog .rules,.resultNote{font-size:12px;color:#d1c3ee;line-height:1.55}
+.outcome .unit{width:74px;margin-bottom:6px}
+.outcome p{margin:7px 0 12px}
+.ratingCards{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+.ratingCards>div{padding:10px 0;display:grid;gap:5px}
+.ratingCards>div:first-child{background:#462b5c;border-color:#b374ab}
+.ratingCards strong{color:var(--gold);font-size:29px;line-height:1.15}
+.ratingCards span{font-size:12px;color:#e1d7ff}
+.ratingCards .up{color:#89f6c2}
+.ratingCards .down{color:#ff9cb5}
+.resultNote{display:block;text-align:center;margin-top:8px}
+dialog a{color:#ffdc97}
+@media(max-width:380px){dialog{padding:16px}.ratingCards span{font-size:11px}}
+#turn{padding:0;font-size:inherit;font-weight:bold}
+#turn:disabled{opacity:1;cursor:default;color:inherit}
+#turn:enabled{color:var(--gold);gap:7px}
+#turn:enabled:after{content:'결과 ›';font-size:12px;padding:3px 6px;color:#f2dcff;border:1px solid #9277bc;border-radius:4px}
 </style>
 <!-- Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev)
 
@@ -388,7 +411,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div id="quote" aria-live="polite"></div></div>
 </section>
 <section class="stats panel">
-<div class="turnLine"><div class="turn"><span id="stone"></span><strong id="turn" aria-live="polite"></strong></div>
+<div class="turnLine"><div class="turn"><span id="stone"></span><button id="turn" aria-live="polite" disabled></button></div>
 <span id="timer"><svg><use href="#clock"/></svg><time>00:00</time></span></div>
 <div class="logTitle"><svg><use href="#history"/></svg>대국 기록<button id="reviewBtn">대국 리뷰</button><span id="count"></span></div>
 <div id="log"></div>
@@ -646,7 +669,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const choices = legal(this);
       const played = choices.find(m => m.from === move.from && m.to === move.to && m.promotion === move.promotion);
       if (!played) throw new Error('Illegal review move');
-      const report = chooseMove(this, choices, 3, played);
+      const report = chooseMove(this, choices, 6, played);
       const format = line => {
         const result = [];
         for (const candidate of line) {
@@ -713,9 +736,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const other = Math.floor(Math.random() * (i + 1));
       [choices[i], choices[other]] = [choices[other], choices[i]];
     }
-    if (level === 1 && Math.random() < 0.55) return choices[0];
-    const hard = level >= 3;
-    const deadline = performance.now() + (hard ? 410 : 100);
+    if (!played && Math.random() < [0, .65, .32, .09, .015, 0, 0][level]) return choices[0];
+    const hard = level >= 4;
+    const deadline = performance.now() + [0, 45, 70, 100, 165, 260, 410][level];
     const timeout = Symbol('search timeout');
     const seen = new Map(game._seen);
     let nodes = 0, report;
@@ -725,7 +748,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     function search(depth, alpha, beta, ply) {
       if (played) {
         lines[ply] = [];
-        if (++nodes > 18000 && report?.depth >= 2) throw timeout;
+        if (++nodes > 42000 && report?.depth >= 2) throw timeout;
       } else if ((++nodes & 63) === 0 && performance.now() > deadline) throw timeout;
       const check = inCheck(pos);
       const capturesOnly = depth <= 0 && !check;
@@ -756,7 +779,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     // Keep the last fully searched iteration if time runs out in a deeper one.
     let winner = ordered(choices)[0];
-    const maxDepth = played ? 4 : hard ? 6 : level === 1 ? 1 : 2;
+    const maxDepth = played ? 5 : [0, 1, 1, 2, 3, 4, 6][level];
     try {
       for (let depth = 1; depth <= maxDepth; depth++) {
         let best = -Infinity;
@@ -765,7 +788,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const state = apply(pos, move);
           const key = positionKey(pos), previous = seen.get(key) || 0;
           seen.set(key, previous + 1);
-          const noise = played ? 0 : Math.random() * (hard ? 4 : level === 1 ? 100 : 25);
+          const noise = played ? 0 : Math.random() * [0, 210, 110, 65, 28, 10, 3][level];
           const score = previous >= 2 ? 0 : noise - search(depth - 1, -Infinity, move === played ? Infinity : noise - best, 1);
           if (played) {
             const pv = [move, ...(previous >= 2 ? [] : lines[1])];
@@ -792,6 +815,134 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 })();
 </script>
 <script>const art={"wK":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAB6klEQVRYhe2XO04DMRCGc4h0c45QcwE6lCOAUEradNyAgoBERUHBLXKClShAQqnoIiFoAtLSGI3JbMazM35t6LD0a2V7Hp9nbW8yGg1oMJ440pA4gwHcy+nfgEAiIAcg5YBkgwIrsXTi4z55uwmeOX5ZIGCUWQbiVZDV0PyKXhuIJFbyx/k0AOB9y6cOot2V2Up+9PQdhdFeVxJCgmhJSRxCjkuo4hMEynsPkrSboG+Nl56eoJFDqgpSsWpU3SUQOQWlqr7MgFVjqKqr4JrZr74edqI+zWnidtyvmZXvCRdLVKm9QqwvT6rmyy6qZhjAx91NtBomDIwnPoCVpAu+WkaByA5lzaNUEDAgMFjvW0AACLRa9ny4raxKEsJpJdwmwtuwg6AxIYLxNvi9oLmc/QEEoB2/baCgEgaEaWcc4wAEBAStiJf8YP7sr2N8xiA0uyBeLcTn9VUnnvD+8KwTH5f2ZRBNuOu7jWqs2ie/uO1ByH3Sg9D2BSgQUrFXkAII4uRCOANEHtWYUgAqxFpxkgCv787LH7+ttD4qN2YUANiKOABK+4lH4nbcP5Yn+GaA8t+A+jw46nzxFkBgX9pYsbQ8ZkMjDE6SSWjlsgIESar6VaVBTI8XgSgRf0qbvUBgKzkRlnyg/zZKtx8g0+rwnhuGVwAAAABJRU5ErkJggg==","wQ":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAB2ElEQVRYhe2WMU7EMBBFcwg6nwNuARXiCjkALadIwYLENtyES4C0ospKqRDbQAGNka2M9fMzYzurFBRr6Ws3znjmeTJxpmlO4z8Pd3bug5bYr+rbjUaokr3ftVV2VX7deNP/fEWVFglAtDdA2Af7NiH6T5/EMDOAXesvX3/Tf7bB4Oi3Khs9QGiZQQARgvDOEWJRXdxuPqI4KwwQ5jUQDCy+qove0S7EgQSYZQAgECQorS3VQs1j6WE3GggDcBarH0PpsUg6zYzAvLbuKIDh4KO0gmQQbR7Xoa+jIIaMMGiN/aoQ3XY/AcndXwzhKH0lAOv+4fkxm43sQdVt92YQce7fX7JAYhdk3Q8yj+1OgQjO+BsgzgJQEK9BW85KEWLQim8MhIdNmiMJTDrsxvmq+nAjQBgWxORVNSAsu5lPr4A4gpAdYcov7t7imRB+cxCaHfo7GuL74T4pByBi+0UQA1W9FJEV7OmqTcrVCUOodeEUCFZNBiwAVDXEYIBovaKlEoAK0SmLGEDruLRr+XTX+MwCONgR9xb8Ccdr7iHYVxbEGd211uBIk4MQ3MRojUwujjm4OeEgsnPOAHZi0tQUg9VA3FxvJpJA+Ms2q0CEseSNsBQdnUZTHn874AOiEI2fFwAAAABJRU5ErkJggg==","wR":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAABhUlEQVRYhe2WMU4EMQxF5xB0cw64BVSIK+wBNt1yDhYkKkpuwXZcACRElRpmGyigCUo0HlleO3GcFBRr6Wuk8R/nzSjOeBiO8d9jPDkNVKW81mcGGFGBXF7rU0OEn69FXHHI+SmofDSvhvBTSOLeBucBhPNx+W4QHgFofM0QnlF4Wx0o67dA+CmE9fYjSYI4f/ldJPlwDVOHeFSEioOQVA0g7WxWM0iCKnjNEFeX26IiiMZngnh8/uyuqv3g0cbSFHebXTZP21gNEeYW1SyI73F5XM8M4TY7s7pA7B/uDo/s9ydR1BufN0N4OJRgAfJvKAGk1pzvm/bEGh0y7ALKL4EhoGYTxNn1azqY4jUHwfm6QHzf3izKAYCovwnCzTtcWuz+YrVI8kCNagjHtJrmC0gAWFWnphMKaNUEAEEL0SmJmzHpNNYEAAGF6NmB5wg6V9AzoQkAQpop4ybDENxkVf37LnUKtwi8Of0CdCJrAhkRBB1SYCF8pZ4uEDFqOkJSKnSMoRx/GSHvUPDn9SsAAAAASUVORK5CYII=","wB":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAABd0lEQVRYhe2XPU4DMRCF9xDp3jnCLaCKcgPEAWhzBzoSqki5yV6BAiRElRqBkKBIUhiNlYmc2fHvml0JYenJstee+XZsj3eb5i8UTKZmVOcQGsX59t2cNBgMFOfm5UaFGQzgcTG3EFT/OggUgBBEdRB4lsCn6iDwRCAlElVAEAFIhegFgrEhcJwUW/dYn6tsEEQiEMoTsYgUQxw+d8UaDKJdb+tCYDLtTI45dPvkc2knCQTKxUSGS6XZy4b42Dx0rmx7cl7bjrRxNL83hGEnu68ggASh8dxXDQKRKITGVYO4WDyby6e9rUMQ2rgsCChJiox8r+5PCgGw5PispAUFgnZ4yOHd1XXwOc0vgjBOzuejlhIBDcDOFXdMViRa5cynSs4tXo7Wk3Ts8TtKa2tJLntzQryRhKPdz6IQu20t2/b+P4Hn4+Z2+XYGQe0qHzOykAEyzpJO+M1lBBiS1QsEDsR8tjwTO3JrOaYKBJWcE+GTNfRfmnj5AXY5PJ9+fIjWAAAAAElFTkSuQmCC","wN":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAB0ElEQVRYhe2WPU7DQBCFfQi6OQfcAirEDVAOQEFDEYk7ECKlSskt0lsuQUKpqBGRUChCs2jM7jI7ntkfeyUoWOnJsjPz5vNk1nbT/OUFR8cG9WteYJNqgIz2Aptg2vkkkEk+QJLHgkzyAJp8u/pWoclkDxAMuuvLbBOa3+fVgOgsAG0rj+XXaLwHGQ3RzkUIKvM8G17jEKVzATaQF+dyAOaw9yCxePSrBgGkA1xSJ0ZB4IqZ0aKnj59eAVAEvsldQAHeH37kzgmQB6DxUh4b6jKINiHlzrVuVIPoEkMbm6es4lABYLdeRruhwoDdEVoRb77dRIFcHEr73e2UbIjdeik+jPo4BNpuhsXsdRTvShLCSC10hod9CEIKcZhBTM58gAOg249BpAB4TBTC1glAgEG4O6ItP7l56p8JeNQgNAV+YyE+7u+8cory+DKINpx6P6hKsdXZzCvWhQGENBcgQHCV/gUUIPDJhTAKCB+8mFIAIkQnJHGAlzfTq/+GsJLOUbmeUQAgd0QBUPwVTs9pHM2P1QneGaB8M3II1NXiNYDAcx6jeUl11IVBaO7Ei7g75x1wkE5Fr/AYxMX5IpArRI88pgoErpIdoak3+l9Nen0BmrSE6FotFZMAAAAASUVORK5CYII=","wP":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAABr0lEQVRYhe1WO07EMBDNIeh8Dqip0m232isg6pWo6Og4AAsSFQX34AKUi4SQkLZeQQMSn8JoLD/rZbAdx0mZkZ4ie8ZvXuzJxE0z22yzTWDm4NACNf5JEptKTJp892YDavzVAnZEbL8/Ani+zz9YiFHJmXi92XfGKeg4LWaQCOsJgbPH3844BR0HIYNFrD3B9ss60lrIenAViTB0du3l66jkGsLXWxvGOxfbHweMU4R9CXmc4s4ew8IHC2oEvN/ddOaYL3ssxjtWy004QxYBcvvykBWEOAH8SC4Q/qIjMVSYQqabDpKJIEFq+wWyXhdmtjgNnR2EIJF8ZvCHOQWIcTHSI/w8BGTrIVYTWgS/RUpEKo5FFNeEiWz50fmTI5FnTkQsjneouCZavwgiPq+vAjjh/fFpAM/reOYrblgtLeLd0HDJL27/idB1okVkBbAIjdwR9AlgDPqTtgmCUowSANNEqd976h4RW9/UmPFE+nLDbdg+n3TG+jIzSgAsdsMSoJ9AhIx1zOg7phi371gSvLneAYjkdt1MIWK13HSARPzUMZOIEBvyRaTgiGZr+u0PVygiCqtFQnkAAAAASUVORK5CYII=","bK":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAB7ElEQVRYhe2XO0oEQRCG9xCbSB1APMAGBoLRHmEzM0G8wYKCgSZeQBSMNjD2Bo3gCUxE8Q4mimw0UsXUWF1W9WvWzIafoXvq8XX1Y3YnkxENprOONSbOaIDu9ehvQCATUAKwSkCKQUGUWDvJcUq+/oieJX5FIOCUWQeSVdDVsPyqlg1UEi/50+kiApB9z6cNYv1TZi95d3iZhLGWKwuhQcykLAmhxxVU9QkCa91lEpyZ7HvjlacnauyQrYJWohpNdwkkTkGtmi8zENUYq+YqhJMX0tdjN4j7/M6StJN+qOo9ERKJWrVRiOV81fS+6qIKIwHeVzfJargwMJ1RAC8JB+/eHpJAbIfy3qNMEHAgMJj+FnAwBEJpH2mrq5KFCEYFOBHehsPdwWNKDEM2eHv240X7A3oA6/hxoOir6EB4dt4xjkBAQfCMZMmf52d0HdMzAWHZyXjNEJ/XV4Nkwrv940FyXNtXQQS163kTebOm5Oe3vyD0PtEQ5r4AA0IrtQQ5AKliiOCA6KOaUg7AhFgaThpgb+eARMevl9VHlcZMAoCYkQSgpNZPvF7STvqn8kTfDDD+G3BfBkfdLy4iCOxrGy+WlcdtaITBWToJz1xXgCFZTb+qLIjtrd1InEg+tc1GILDVnAhPFOi/TfLtG8h5Wn4BEJalAAAAAElFTkSuQmCC","bQ":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAB40lEQVRYhe2WMU7EMBBF9xA0yAdAHICCIsU2lJR0dEh7ALQ1DQ0XQItCxQkoED2nQEJcIaKBgirIlsf6+ZmxnSgFxVr62o0znnmeTJxZrfbjPw93cNJ7TbFf1LeLRqiSff+xqbKr8uvizf73O6i0SACCvQHCPti3CdEcXyYxzAjA6+ou/WcbDI5+q7LRAISWmQGACEB45wgxqS6eL26DOCsjAB9EAcHA4qu66B3tQhyk4JwBhAAQr7S2VAs1j6WB3aggBMBZrH4Mpcci6TQzAvPaulkA3fUuSC1IBlHmcR36mgXRZYRBa+wXhWjX2wFI7v5kCEfpKwFY97+eHrLZyB5U7XprBhHn/edbFkjsvKz7Xuax3SoQ3hl/A8SZB/LiNWjLWSlCdFrxxUB42KQ5ksCkwy7OV9WHiwD9y6sJMXhVDQjLbuQzxhmAOIKQHWHK389uwpkQfjMQmh36mw3xs7tPygGI2H4SREdVL0VkBXs83yTl6oQh1LpwCgSrJgMWAKoaojNAtF7RUglAhWiVRQygdVzatXy6a3xmARzsaNR78iccrrmHYF9ZEGd011qDI00OQnATozUyuTjm4OaEg8jOOQPYiUlTUwxWA3F0eDqQBMJftlkEwo8pb4Sl4Gg/VuXxB7tMyCAKf19yAAAAAElFTkSuQmCC","bR":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAABjElEQVRYhe2WMU7FMAyGewgW1AOgLm9jYMgKGyNbpTwJ6d2AlYWFCyCQmFhZ3hU4BRLiDiwwMAU1qivLtRPHycDwLP2qVP91vlZx6q47xH+P/ug0UOXyWp8ZoEcFUnmtTw0Rfr8XccUh54ZR5aN5NYQbxijubXAeQDgfl28G4RCAxlcN4RiFj91KSb8Fwg1j2F/dRYkQ1/eLJB+uYeoQh4pQcRCSigGknc1qBolQGa8Z4uT4LKsJROMzQbxe3DRX0X5waGNpivvNNpmnbayGCHOLahbE97g8rmeG8JutWU0gvl6e1kf255so6p2eN0M4OJRgAfJvyAHE1pzvm/bEHh0y7ALKL4EhoGYVxPv5bTyY4jUBwfmaQPw8PixKAYCovwrCzztcWuz5crdI8kCNYgjPtJrmC0gAWEWnphcKaFUFAEEL0SmJmzHpNFYFAAGFVmcHmiPoXEHPhCoACGmmjDMEguAmq+Lfd65TuEXgzekXoBNZFUiPIOiQAgvhK/U0gZiipCMkxUKH6PLxBzs2j/gcIVYUAAAAAElFTkSuQmCC","bB":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAABgUlEQVRYhe2XPU7EMBCFc4ht0DsA4gBbLBItJeV2dIs2F6BDooFiKzoELReAE6zEFWiQEHeggYLKaEy8eMfj35hEQlh6iuzYM1/GmXHSNH+hYTJVozoH0yjOD/aONxoMBoJz9bIUYQYDeDqbawi6/joIBIAQRHUQeLbAp+og8EQgJRJVQBABSIXoBYKxIdAtiu17bMxWNggiEQjViVhEiiHuT9fFGgyi3b+sC4HJ1Fkcc2iP8fvcThIIhIOJDJdKspcN8XZ36xzZOnNeHx1J82h9bwhlnHy+BwE4CM03Y9UgEIlCaF41iOfDc6UWq+9rAEKalwUBoUiRkY+b641CAEZ8flbRggBBb3jI4dXRSfA+rS+CUFbNN6mWEgEJQK9lZ0xWJFoh51PF1xZvR+spOjr9Okl9qchlv5xgT+RkzGL1Iwqz1Zeqbe//E3g+bh7mF1sQ1K/yMcMbGSDjRk76dk/OI2AgjXqBwILY3ZltyTiyr3xOFQhqORnhkzb035p4+wLzLDgN1cyxGwAAAABJRU5ErkJggg==","bN":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAB00lEQVRYhe2WPU7DQBCFfQgaNAcAelNQ0FIiKjq6rHIMCmgQPSJSJAQn4Ao5BRLKFVCaUKQy2tWOmX3s7I9tCQpWerLszLz5PBmv3TR/edHecWf1a17kk6YAGexFPsFcPI0CGeVDInkoyCgPEsndzdKp1mS0B0UM2sNZsYnMt3mTQLQeQLYVY/GajGeQwRDGmyCEVPc+/3ENIarngnwgFkcxQLfb9iCpeOs3GQSJDqBinRgEYVfKLCg8u/uWuJ6Cb0oXCYDn+49efB4AeQAZH8vDoa6CMBlpd651YzKINjO0qXkqKk4TAGxeFsluqDDknwitCJt361USiOOstN/5SSmG2LwsopuR2wnXKyfM4etW2JUshIkNHhvutuFOKQohDMYUzQd5APk4IUQOAGNSEFwnACGA4DuSLX87u3Z7gjsqEJqk32CIz8eHXiVFMb4KwsDU8xBpxZbn816pLiBEdC4oAoGq/QskgFQxhFFAcPBSygFEIdpIEgKcHl05uW8Ir9i5ValnEoDEHUkAVxRf4eJcxsn8VJ3gnUHKNyNCWL1e3gYQ9hxjNK9YHXXZIGvOwiJ859gBhmRVvcJTEAf7J4G4kDxizCQQdtU8EZqc0f9q8usLMLQMyQqIZlAAAAAASUVORK5CYII=","bP":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACEAAAAhCAYAAABX5MJvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAABuElEQVRYhe1WsUoEMRDdj7A58gHHfYDFFQc2a+EH2InNgVhbWFpo4w+IglhYWN8XCP7DgSD+g40WVpEJmfgyl8lms1vuwGNJZvLmbWY2m6aZbLLJRjCzt28ZNf5REptKjJp8tTgJqPFXC1gBsf39DsD5Ln9vIUYkR+LN8U001iDjpJheIqwnZFwcPUVjDTKOhfQWsfEEr5dbR1oLWs9cRSIM1K5dnA5KLkF8nb1hvNOubx14rBF2JcSxxp0tg/XBhBoBX88P0RzyZctivGM+W/43FIhgcvv5lhXEcQT2c3IC8ReVxEBjEpk8dDgZCSJo20+g9bIxs81poHahND4RfWbBz3MCLMbF0Bnh51lAth9SPSFF4FtoIrQ4FFHcEyax5e+HV47EPTMiUnG4Q8U90fpFLOLn/i4AE74cnAfgvIxHvuIDq4VFuBsSLvn1444I2SdSRFYAipDIlaBLAKLXn7RVCEoxSACbJNJ+79o9IrW+qTHjiXYuN3AM24+zaCwvM4MEsKVuWITwj/EiaCxjBt8xyfD4TiXhN5c7wCLxuG7GEDGfLSNwInzKmFFEkPX5IjQ4osmabvsDJ+0TedHNylYAAAAASUVORK5CYII="};
+// Match results are stored together with the board, so reopening one cannot award it twice.
+const levels=[0,400,700,1000,1300,1600,1900]
+let profile={elo:1000,games:0}, practice='', finished=null
+function unrate(reason){
+ if(!local&&!practice&&!finished){practice=reason;toast('연습 대국 · 내 레이팅 유지');save()}
+}
+function settle(){
+ if(finished)return
+ const before=profile.elo,opponent=levels[level]
+ const score=!statusNow.winner?0.5:statusNow.winner===human?1:0
+ const rated=!local&&!practice
+ if(rated){
+  const expected=1/(1+10**((opponent-before)/400))
+  profile.elo=Math.max(100,before+Math.round(32*(score-expected)))
+  profile.games++
+ }
+ finished={rated,opponent,before,after:profile.elo,score}
+}
+function accuracyOf(index){
+ const items=reports.filter((r,i)=>i%2===index&&!r.forced)
+ return items.length?items.reduce((a,r)=>a+r.accuracy,0)/items.length:null
+}
+function gameEstimate(score,base,acc,plies){
+ // Smooth one result toward the starting strength and weight short games less.
+ const result=Math.max(100,base+(score-.5)*400)
+ if(acc==null)return Math.round(result)
+ const weight=.6*plies/(plies+8)
+ const quality=Math.max(100,Math.min(2400,1000+(acc-75)*36))
+ return Math.round(result*(1-weight)+quality*weight)
+}
+function ratingPanel(){
+ const box=$('#ratingPanel')
+ if(!box||!finished||!statusNow.over)return
+ const {rated,opponent,before,after,score}=finished,delta=after-before
+ const ready=reports.length===game.history.length
+ const ids=local?[0,1]:[human==='w'?0:1]
+ const cards=ids.map(id=>{
+  const acc=accuracyOf(id)
+  const outcome=local?(statusNow.winner?(statusNow.winner==='wb'[id]?1:0):.5):score
+  const base=local?1000:(before+opponent)/2
+  const count=reports.filter((r,i)=>i%2===id&&!r.forced).length
+  const estimate=gameEstimate(outcome,base,acc,count)
+  return '<div><small>'+(local?['백','흑'][id]+' ':'')+'게임 레이팅</small><strong>'+estimate+'</strong><span>정확도 '+(acc==null?'—':acc.toFixed(1)+'%')+'</span></div>'
+ }).join('')
+ const change=rated?'<span class="'+(delta>=0?'up':'down')+'">'+before+' → '+after+' ('+(delta>0?'+':'')+delta+')</span>':'<span>연습 · 변동 없음</span>'
+ box.innerHTML='<div class="ratingCards">'+cards+(local?'':'<div><small>내 레이팅</small><strong>'+after+'</strong>'+change+'</div>')+'</div><small class="resultNote">'+(local?'2인 대전':'로젤 '+opponent)+' · '+(ready?'한 판 추정치'+(game.history.length<16?' · 짧은 대국':''):'임시 점수 · 분석 '+reports.length+'/'+game.history.length)+'</small>'
+}
+function profileInfo(){
+ return '<div class="profileBar">내 레이팅 <b>'+profile.elo+'</b><small>기록 대국 '+profile.games+'판</small></div>'
+}
+const rulesText='월하체스 자체 추정치예요. 이 브라우저에 저장돼요. 힌트·무르기·진행 중 리뷰나 봇 변경을 쓰면 연습 대국으로 바뀌어요.'
+;
+// The independent UCI program runs in its own worker. No moves leave this tab.
+const fishPath='engine/stockfish-17.1-lite-single-03e3232.js'
+const uci=m=>rankName(m.from)+rankName(m.to)+(m.promotion||'').toLowerCase()
+function fishSession(){
+ if(location.protocol==='file:'||!window.WebAssembly)throw Error('offline')
+ const worker=new Worker(fishPath)
+ let pending,expired=false
+ function stop(){
+  expired=true;worker.terminate()
+  if(pending){clearTimeout(pending.clock);pending.reject(Error('engine ended'));pending=null}
+ }
+ worker.onerror=e=>{e.preventDefault();stop()}
+ worker.onmessage=e=>{
+  if(!pending||typeof e.data!=='string')return
+  const msg=e.data
+  if(msg.startsWith('info depth ')&&!/bound/.test(msg)){
+   const match=msg.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv (.*)/)
+   if(match){
+    const [,depth,type,n,pv]=match
+    pending.info={depth:+depth,score:type==='cp'?+n:Math.sign(+n)*(100000-2*Math.abs(+n)+(+n>0?1:0)),pv:pv.trim().split(/\s+/)}
+   }
+  }
+  if(msg.startsWith(pending.end)){
+   clearTimeout(pending.clock)
+   pending.resolve({...pending.info,move:msg.split(' ')[1]})
+   pending=null
+  }
+ }
+ function send(command,end='bestmove',ms=12000){
+  return new Promise((resolve,reject)=>{
+   if(expired||pending)return reject(Error('inactive'))
+   pending={resolve,reject,end,clock:setTimeout(stop,ms)}
+   worker.postMessage(command)
+  })
+ }
+ async function init(elo){
+  await send('uci','uciok',elo?4200:15000)
+  worker.postMessage('setoption name Hash value 8')
+  if(elo){
+   worker.postMessage('setoption name UCI_LimitStrength value true')
+   worker.postMessage('setoption name UCI_Elo value '+elo)
+  }
+  await send('isready','readyok')
+ }
+ async function run(moves,go){
+  worker.postMessage('position startpos'+(moves.length?' moves '+moves.join(' '):''))
+  return send('go '+go)
+ }
+ return {init,run,stop}
+}
+function decodePV(g,pv){
+ const line=[]
+ for(const token of pv){
+  const move=g.moves().find(m=>uci(m)===token)
+  if(!move||!g.play(move))break
+  line.push(g.history.at(-1))
+ }
+ for(let i=0;i<line.length;i++)g.undo()
+ return line
+}
+async function fishReport(fish,g,m){
+ const moves=g.history.map(uci),played=uci(m)
+ const best=await fish.run(moves,'nodes 26000 depth 14')
+ if(!best.pv)throw Error('no PV')
+ const other=best.pv[0]===played?best:await fish.run(moves,'nodes 19000 depth '+best.depth+' searchmoves '+played)
+ if(other.pv?.[0]!==played)throw Error('invalid move')
+ const actual=decodePV(g,other.pv),line=decodePV(g,best.pv)
+ if(!actual.length||!line.length)throw Error('illegal PV')
+ function score(pv,estimate){
+  g.play(pv[0]);const end=g.status();g.undo()
+  return end.over?(end.winner?99999:0):estimate
+ }
+ const a=score(actual,other.score),b=score(line,best.score)
+ return {actual,line:a>=b?actual:line,best:Math.max(a,b),score:a,depth:best.depth,forced:g.moves().length===1,fish:true}
+}
+;
 'use strict'
 const $=q=>document.querySelector(q)
 const svg=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
@@ -799,9 +950,9 @@ const names={wK:'세렌',wQ:'루네',wR:'아델',wB:'유니',wN:'루카',wP:'미
 const roles={K:'킹',Q:'퀸',R:'룩',B:'비숍',N:'나이트',P:'폰'}
 const side=c=>c==='w'?'백':'흑'
 const rankName=i=>'abcdefgh'[i%8]+(8-(i>>3))
-const levels=['','쉬움','보통','어려움']
+
 const opening='달이 참 예쁘죠?\n첫 수는 당신께 양보할게요.'
-let game=new ChessGame(), level=2, local=false, human='w', flipped=false, selected=-1, sound=true, marks=true, coords=true, classic=false, hint=null, timer=0, start=0, aiJob, generation=0, drag, preview=null, audio, speech=opening
+let game=new ChessGame(), level=3, local=false, human='w', flipped=false, selected=-1, sound=true, marks=true, coords=true, classic=false, hint=null, timer=0, start=0, aiJob, generation=0, drag, preview=null, audio, speech=opening
 let statusNow=game.status()
 const bot=()=>!local&&game.turn!==human&&!statusNow.over
 const elapsed=()=>timer+(start?Date.now()-start:0)
@@ -809,7 +960,7 @@ const board=$('#grid')
 const popup=$('dialog')
 const note=t=>{speech=t;$('#quote').textContent=t}
 function save(){
- try{localStorage.setItem('moon_chess_v1',JSON.stringify({level,local,human,flipped,sound,marks,coords,classic,timer:elapsed(),moves:game.history,speech}))}catch{}
+ try{localStorage.setItem('moon_chess_v1',JSON.stringify({profile,practice,finished,level,local,human,flipped,sound,marks,coords,classic,timer:elapsed(),moves:game.history,speech}))}catch{}
 }
 function restore(){
  try{
@@ -820,6 +971,13 @@ function restore(){
  game=last
  ;({level,local,human,flipped,sound,marks,coords,classic,timer,speech}=data)
  statusNow=game.status()
+ if(data.profile){
+  profile=data.profile;practice=data.practice||'';finished=data.finished||null
+ }else{
+  level=[0,1,3,5][level]||3
+  if(game.history.length)practice='기존 대국'
+  if(statusNow.over)settle()
+ }
  if(!statusNow.over&&timer)start=Date.now()
  }catch{}
 }
@@ -894,6 +1052,8 @@ function paintTurn(){
 let analyzing=false
 function render(){
  if(analyzing){paintReport();return}
+ $('#turn').disabled=!statusNow.over||!!preview
+ $('#turn').title=statusNow.over?'대국 결과 다시 보기':''
  $('#reviewBtn').disabled=!game.history.length||bot()
  $('.rival').classList.toggle('idle',local||statusNow.over||bot())
  draw();paintTurn();tick()
@@ -902,7 +1062,7 @@ function render(){
  $('#sound').setAttribute('aria-label',$('#sound').title)
  $('#level').innerHTML=(local?'2인 대전':'AI · '+levels[level])+svg('down')
  $('#opponent').textContent=local?'로컬 대전':'로젤'
- $('#epithet').textContent=local?'2인용':'흑장미의 마녀'
+ $('#epithet').textContent=local?'2인용':(practice?'연습 · ':'내 점수 ')+profile.elo
  $('#quote').textContent=speech
  const h=game.history
  $('#count').innerHTML=preview?'<button id="live">현재로 복귀</button>':Math.ceil(h.length/2)+'수'
@@ -944,15 +1104,30 @@ function ending(){
  if(!statusNow.winner)return '무승부'
  return local?side(statusNow.winner)+' 승리':statusNow.winner===human?'승리!':'패배'
 }
-function cancelAI(){clearTimeout(aiJob);generation++}
+let botEngine
+function cancelAI(){clearTimeout(aiJob);generation++;botEngine?.stop();botEngine=null}
 function queue(){
  cancelAI()
  if(!bot())return
  const current=generation
- aiJob=setTimeout(()=>{
+ aiJob=setTimeout(async()=>{
  if(current!==generation||!bot())return
  if(popup.open){queue();return}
- const m=game.bestMove(level)
+ let m
+ if(level>=5){
+  let worker
+  try{
+   botEngine=worker=fishSession()
+   await worker.init(levels[level])
+   const answer=await worker.run(game.history.map(uci),'nodes 36000')
+   if(current!==generation)return
+   m=game.moves().find(move=>uci(move)===answer.move)
+  }catch{}finally{worker?.stop();if(botEngine===worker)botEngine=null}
+  if(current!==generation||!bot())return
+  if(popup.open){queue();return}
+  if(!m){unrate('기본 엔진');toast('기본 엔진 · 연습 대국')}
+ }
+ if(!m)m=game.bestMove(level)
  if(m)play(m)
  },860)
 }
@@ -962,7 +1137,7 @@ function play(m,dragged=false){
  if(!start)start=Date.now()
  hint=null;selected=-1;toast('')
  statusNow=game.status();speak(move)
- if(statusNow.over){timer=elapsed();start=0}
+ if(statusNow.over){timer=elapsed();start=0;settle()}
  render();save()
  sfx(statusNow.over?'end':statusNow.check?'check':move.captured?'capture':'move')
  const cell=i=>board.querySelector('[data-sq="'+i+'"]')
@@ -973,7 +1148,11 @@ function play(m,dragged=false){
  }
  if(move.captured||statusNow.check)$('.rival').animate([{transform:'translateX(0)'},{transform:'translateX(4px)'},{transform:'translateX(-4px)'},{transform:'translateX(0)'}],{duration:180})
  if(statusNow.over)result()
- else queue()
+ else{
+  queue()
+  // Batch completed turns on the opponent's idle time, without revealing any suggestions.
+  if(!bot()&&game.history.length>=4&&game.history.length-reports.length>=4&&!task)startAnalysis()
+ }
 }
 function choose(i,dragged=false){
  if(analyzing)return
@@ -1036,12 +1215,16 @@ $('#flip').onclick=()=>{flipped=!flipped;sfx('tap');draw();save()}
 $('#sound').onclick=()=>{sound=!sound;sfx('tap');render();save()}
 $('#hint').onclick=()=>{
  if(hint){hint=null;selected=-1;toast('');render();return}
- const move=game.bestMove(2)
+ unrate('힌트')
+ const move=game.bestMove(4)
  if(!move)return
  selected=move.from;hint=move;sfx('tap');render()
  toast(names[move.piece]+'  '+rankName(move.from)+' → '+rankName(move.to))
 }
 $('#undo').onclick=()=>{
+ stopAnalysis()
+ unrate('무르기')
+ if(finished){finished=null;practice='종료 후 무르기'}
  cancelAI();game.undo()
  if(!local&&game.turn!==human)game.undo()
  statusNow=game.status();selected=-1;hint=null;toast('')
@@ -1059,7 +1242,8 @@ $('#closeDialog').onclick=()=>popup.close()
 popup.onpointerdown=e=>{if(e.target===popup){const r=popup.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)popup.close()}}
 function result(){
  const text={mate:'체크메이트',stalemate:'스테일메이트',repetition:'같은 국면 3회 반복',fifty:'50수 규칙',insufficient:'체크메이트 불가능'}
- modal(ending(),'<div class="outcome">'+piece((statusNow.winner||'w')+'K')+'<strong>'+text[statusNow.reason]+' · '+Math.ceil(game.history.length/2)+'수</strong><p>'+speech+'</p></div><button class="primary" id="afterReview">대국 리뷰</button><button class="option replay" id="again">다시 대국하기</button>')
+ modal(ending(),'<div class="outcome">'+piece((statusNow.winner||'w')+'K')+'<strong>'+text[statusNow.reason]+' · '+Math.ceil(game.history.length/2)+'수</strong><p>'+speech+'</p></div><div id="ratingPanel" aria-live="polite"></div><button class="primary" id="afterReview">대국 리뷰</button><button class="option replay" id="again">다시 대국하기</button>')
+ startAnalysis();ratingPanel()
  $('#again').onclick=newDialog
  $('#afterReview').onclick=openReport
 }
@@ -1069,7 +1253,7 @@ function newDialog(){
  return '<fieldset id="'+id+'"><legend>'+title+'</legend>'+values.map(([value,name])=>'<button class="option" data-value="'+value+'" aria-pressed="'+(value===current)+'">'+name+'</button>').join('')+'</fieldset>'
  }
  function show(){
- modal('새 대국',options('mode','대국 방식',[[false,'로젤과 대국'],[true,'둘이서 두기']],duel)+(duel?'<p>한 기기에서 백과 흑을 번갈아 플레이해요.</p>':options('difficulty','AI 난이도',[[1,'쉬움'],[2,'보통'],[3,'어려움']],strength)+options('faction','내 진영',[['w','백 · 선공'],['b','흑 · 후공']],who))+(game.history.length&&!statusNow.over?'<p class="warning">시작하면 진행 중인 대국이 종료돼요.</p>':'')+'<button class="primary" id="begin">대국 시작</button>')
+ modal('새 대국',options('mode','대국 방식',[[false,'로젤과 대국'],[true,'둘이서 두기']],duel)+(duel?'<p>한 기기에서 백과 흑을 번갈아 플레이해요.</p>':profileInfo()+options('difficulty','로젤 레이팅',levels.slice(1).map((elo,i)=>[i+1,elo]),strength)+options('faction','내 진영',[['w','백 · 선공'],['b','흑 · 후공']],who)+'<p class="rules">'+rulesText+'</p>')+(game.history.length&&!statusNow.over?'<p class="warning">시작하면 진행 중인 대국이 종료돼요.</p>':'')+'<button class="primary" id="begin">대국 시작</button>')
  document.querySelectorAll('.option').forEach(el=>el.onclick=()=>{
  const val=el.dataset.value
  if(el.parentNode.id==='mode')duel=val==='true'
@@ -1078,6 +1262,7 @@ function newDialog(){
  show()
  })
  $('#begin').onclick=()=>{
+ stopAnalysis();reports=[];keys=[];finished=null;practice=''
  cancelAI();game=new ChessGame();selected=-1;preview=hint=null;local=duel;level=strength;human=duel?'w':who;flipped=human==='b'
  statusNow=game.status();start=timer=0;toast('');sfx('undo')
  popup.close();note(local?'백부터 시작해요.':human==='b'?'그럼 제가 먼저 둘게요.':opening);render();save();queue()
@@ -1086,13 +1271,17 @@ function newDialog(){
  show()
 }
 $('#new').onclick=newDialog
+$('#turn').onclick=result
 $('#level').onclick=()=>{
- if(local)return newDialog()
- modal('AI 난이도','<div class="choices">'+levels.slice(1).map((str,i)=>'<button class="option" aria-pressed="'+(level===i+1)+'" data-level="'+(i+1)+'">'+str+'</button>').join('')+'</div><p>다음 수부터 적용돼요.</p>')
- document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{level=+b.dataset.level;popup.close();save();render();sfx('tap')})
+ if(local||statusNow.over)return newDialog()
+ modal('로젤 레이팅',profileInfo()+'<div class="choices">'+levels.slice(1).map((str,i)=>'<button class="option" aria-pressed="'+(level===i+1)+'" data-level="'+(i+1)+'">'+str+'</button>').join('')+'</div><p>'+rulesText+'</p>')
+ document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{
+  if(level!==+b.dataset.level&&game.history.length)unrate('봇 변경')
+  level=+b.dataset.level;popup.close();save();render();sfx('tap');queue()
+ })
 }
 $('#settings').onclick=()=>{
- modal('설정',[['classic','일반 체스말로 보기',classic],['marks','이동 가능한 칸 표시',marks],['coords','좌표 표시',coords],['sound','효과음',sound]].map(([id,name,state])=>'<label>'+name+'<input type="checkbox" id="toggle-'+id+'" '+(state?'checked':'')+'></label>').join('')+'<p>대국과 설정은 이 브라우저에 자동 저장돼요.</p>')
+ modal('설정',profileInfo()+[['classic','일반 체스말로 보기',classic],['marks','이동 가능한 칸 표시',marks],['coords','좌표 표시',coords],['sound','효과음',sound]].map(([id,name,state])=>'<label>'+name+'<input type="checkbox" id="toggle-'+id+'" '+(state?'checked':'')+'></label>').join('')+'<p>대국과 설정은 이 브라우저에 자동 저장돼요. 봇 1600 이상과 정밀 리뷰는 Stockfish 17.1 Lite를 사용해요. 첫 분석 때 약 7MB를 받아요. 대국 중에도 이 기기에서 미리 분석해요.</p>')
  $('.body').onchange=()=>{
  classic=$('#toggle-classic').checked;marks=$('#toggle-marks').checked;coords=$('#toggle-coords').checked;sound=$('#toggle-sound').checked
  render();save();sfx('tap')
@@ -1116,7 +1305,7 @@ $('.talk').setAttribute('aria-label','로젤과 대화')
 $('.talk').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();chat()}}
 ;
 // The worker receives only moves from this device. Cache the unchanged prefix for repeat visits.
-let reports=[], keys=[], engineWorker, cursor=0, alternative=false, resumeClock=false
+let reports=[], keys=[], cursor=0, alternative=false, resumeClock=false
 const grades=['최선','좋은 수','부정확','실수','큰 실수','강제 수']
 const tones=['#80efbe','#99d7ff','#ffe089','#ffaf7e','#ff89a4','#d6bdff']
 const mateScore=n=>Math.abs(n)>99000
@@ -1131,7 +1320,10 @@ function assess(r){
  const givesMate=r.score< -99000&&r.best>=-99000
  const loss=mateScore(r.best)&&mateScore(r.score)&&Math.sign(r.best)===Math.sign(r.score)?Math.min(30,gap*5):gap
  r.grade=r.forced?5:!loss?0:savesMate||givesMate||loss>=250?4:loss>=100?3:loss>=45?2:1
- r.accuracy=100*Math.exp(-loss/230)
+ // Bounded expected-score loss: don't penalize a small slip in a won position as harshly.
+ const chance=cp=>1/(1+Math.exp(-cp/275))
+ const drop=Math.max(0,chance(r.best)-chance(r.score))
+ r.accuracy=100*Math.exp(-5*drop)
  r.value=(r.actual[0].piece[0]==='w'?1:-1)*r.score
  return r
 }
@@ -1142,6 +1334,7 @@ function explain(r){
  if(m.san.endsWith('#'))return '체크메이트! 상대 킹이 빠져나갈 곳이 없어요.'
  if(r.forced)return '여기서는 이 수만 규칙상 가능해요.'
  if(r.best>99000&&r.score<=99000)return best.san+'로 시작하면 '+Math.ceil((100000-r.best)/2)+'수 안에 메이트가 보여요.'
+ if(r.score< -99000&&r.best>=-99000&&!counter)return '상대에게 강제 메이트를 허용했어요. '+best.san+'를 살펴봐요.'
  if(r.score< -99000&&r.best>=-99000)return counter?.san.endsWith('#')?counter.san+' 한 방에 끝나요. '+best.san+'로 막을 수 있었어요.':counter.san+'부터 강제 메이트가 보여요. '+best.san+'를 살펴봐요.'
  if(r.best< -99000)return '어느 수를 둬도 상대에게 강제 메이트가 보여요.'
  if(r.score>99000)return '이 수부터 '+Math.ceil((100000-r.score)/2)+'수 안에 메이트를 노릴 수 있어요.'
@@ -1166,47 +1359,90 @@ function analyze(moves,startIndex){
   g.play(moves[i])
  }
 }
+let task=null
+function stopAnalysis(){
+ task?.stop?.()
+ task=null
+}
+function startAnalysis(){
+ const h=game.history.slice(),seq=h.map(m=>m.san)
+ let i=0
+ while(i<reports.length&&i<seq.length&&seq[i]===keys[i])i++
+ if(task&&keys.length<=seq.length&&keys.every((s,j)=>seq[j]===s)){
+  if(seq.length===keys.length)return
+  if(task.moves){
+   task.moves.push(...h.slice(keys.length))
+   keys.push(...seq.slice(keys.length))
+   return
+  }
+ }
+ stopAnalysis()
+ reports.length=i;keys=seq
+ if(i===seq.length)return
+ const job=task={moves:h}
+ function append(data){
+  if(job!==task)return
+  reports.push(assess(data))
+  if(statusNow.over)ratingPanel()
+  if(analyzing){
+   updateStats()
+   if(cursor===reports.length-1)showPosition()
+  }
+  if(reports.length===keys.length)stopAnalysis()
+ }
+ function fallback(){
+  job.moves=null
+  const script=$('#engine').textContent+'\nonmessage=e=>('+analyze.toString()+')(...e.data)'
+  const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}))
+  function failed(){
+   if(job!==task)return
+   stopAnalysis()
+   if(analyzing)$('#progress').textContent='분석 중단'
+   if($('#ratingPanel .resultNote'))$('#ratingPanel .resultNote').textContent='임시 점수 · 분석 중단'
+   toast('리뷰를 다시 열어 주세요.')
+  }
+  try{
+   const worker=new Worker(url)
+   job.stop=()=>worker.terminate()
+   worker.onerror=failed
+   worker.onmessage=e=>append(e.data)
+   worker.postMessage([h,reports.length])
+  }catch{failed()}
+  finally{URL.revokeObjectURL(url)}
+ }
+ async function run(){
+  let fish
+  try{
+   fish=fishSession()
+   job.stop=fish.stop
+   await fish.init()
+   const g=new ChessGame()
+   for(let j=0;j<h.length&&task===job;j++){
+    if(j>=i)append(await fishReport(fish,g,h[j]))
+    g.play(h[j])
+   }
+  }catch{
+   fish?.stop()
+   if(task===job)fallback()
+  }
+ }
+ run()
+}
 function openReport(){
  if(!game.history.length||bot()||analyzing)return
  popup.close();toast('');selected=-1;hint=null;drag=null
+ if(!statusNow.over)unrate('진행 중 리뷰')
  resumeClock=!!start;timer=elapsed();start=0
  const h=game.history
- const seq=h.map(m=>m.san)
- let i=0
- while(i<reports.length&&i<seq.length&&seq[i]===keys[i])i++
- reports.length=i;keys=seq
  cursor=Math.max(0,(preview?.history.length||1)-1);alternative=false
  analyzing=true;document.querySelector('main').classList.add('studying');$('#report').hidden=false
  board.inert=true
  $('#plies').innerHTML=h.map((m,n)=>(n%2?'':'<span>'+(n/2+1)+'.</span>')+'<button data-index="'+n+'">'+m.san+'<small></small></button>').join('')
+ startAnalysis()
  paintReport()
- if(i===seq.length)return
- const script=$('#engine').textContent+'\nonmessage=e=>('+analyze.toString()+')(...e.data)'
- let url,worker
- const failed=()=>{
-  if(!analyzing||engineWorker!==worker)return
-  worker?.terminate()
-  $('#progress').textContent='분석 중단'
-  toast('리뷰를 닫고 다시 시도해 주세요.')
- }
- try{
- url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}))
- worker=new Worker(url)
- engineWorker=worker
- worker.onerror=failed
- worker.onmessage=e=>{
-  if(engineWorker!==worker||!analyzing)return
-  reports.push(assess(e.data))
-  if(reports.length===seq.length){worker.terminate();engineWorker=null}
-  updateStats()
-  if(cursor===reports.length-1)showPosition()
- }
- worker.postMessage([h,i])
- }catch{engineWorker=worker;failed()}
- finally{if(url)URL.revokeObjectURL(url)}
 }
 function closeReport(){
- engineWorker?.terminate();engineWorker=null
+ if(!statusNow.over)stopAnalysis()
  analyzing=false;preview=null;board.inert=false
  document.querySelector('main').classList.remove('studying');$('#report').hidden=true
  if(resumeClock)start=Date.now()
@@ -1214,10 +1450,10 @@ function closeReport(){
 }
 function updateStats(){
  const n=reports.length, total=keys.length
- $('#progress').textContent=n===total?'분석 완료':'분석 '+n+'/'+total
+ $('#progress').textContent=n===total?(reports.every(r=>r.fish)?'SF 분석 완료':'분석 완료'):'분석 '+n+'/'+total
  $('#scores').innerHTML=['백','흑'].map((c,i)=>{
  const items=reports.filter((r,j)=>j%2===i&&r.grade!==5)
- const acc=items.length?(items.reduce((sum,r)=>sum+r.accuracy,0)/items.length).toFixed(1)+'%':'—'
+ const acc=items.length?accuracyOf(i).toFixed(1)+'%':'—'
  return '<div><div>'+c+' 정확도 <strong>'+acc+'</strong></div><small>최선'+items.filter(r=>!r.grade).length+' · 실수'+items.filter(r=>r.grade===3).length+' · 큰 실수'+items.filter(r=>r.grade===4).length+'</small></div>'
  }).join('')
  const x=i=>(i+.5)*320/total
@@ -1252,7 +1488,7 @@ function showPosition(){
  $('#better').disabled=!r
  $('#actual').setAttribute('aria-pressed',!alternative)
  $('#better').setAttribute('aria-pressed',alternative)
- $('#variation').textContent=r?'예상 진행  '+(alternative?r.line:r.actual).slice(0,5).map(m=>m.san).join('  '):''
+ $('#variation').textContent=r?(r.fish?'SF':'기본')+' 깊이 '+r.depth+' · '+(alternative?r.line:r.actual).slice(0,5).map(m=>m.san).join('  '):''
  $('#prev').disabled=!cursor;$('#next').disabled=cursor===keys.length-1
  const active=$('#plies .present'), box=$('#plies')
  if(active)box.scrollTop=active.offsetTop-(box.clientHeight-active.offsetHeight)/2
@@ -1284,7 +1520,13 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')closeReport()
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();navigate(cursor+(e.key==='ArrowLeft'?-1:1))}
 })
-$('#aboutReview').onclick=()=>modal('분석 기준','<p>월하체스 엔진이 이 기기에서 최대 4단계까지 탐색하고, 잡는 수와 체크를 더 살펴봐요. 더 깊게 계산하면 결과가 달라질 수 있어요.</p><p>형세는 백 기준이에요. 양수는 백 우세, 음수는 흑 우세이며 1점은 폰 한 개 정도예요. 그래프는 실제 대국을 표시해요.</p><p>추천 수 대비 손실이 0이면 최선, 0.45점 미만이면 좋은 수예요. 0.45점부터 부정확, 1점부터 실수, 2.5점부터 큰 실수예요. 강제 메이트를 놓치거나 허용하면 큰 실수로 봐요.</p><p>정확도는 강제 수를 제외하고 수마다 100 × exp(−손실 ÷ 2.3)을 평균 낸 자체 추정치예요. 분석 중에는 계산이 끝난 수만 반영해요.</p>')
+$('#aboutReview').onclick=()=>modal('분석과 레이팅',`
+<p>SF는 Stockfish 17.1 Lite예요. 기기에서 최대 깊이 14까지 탐색해요. 엔진을 못 불러오면 기본 엔진이 최대 깊이 5까지 계산해요. 분석 깊이에 따라 추천은 달라질 수 있어요.</p>
+<p>형세는 백 기준이에요. 1점은 폰 한 개 정도예요. 추천 수보다 0.45점 낮으면 부정확, 1점부터 실수, 2.5점부터 큰 실수예요. 강제 메이트를 놓치거나 허용해도 큰 실수예요.</p>
+<p>정확도는 각 수로 잃은 예상 승점 비율을 100 × exp(−5 × 손실)로 환산한 평균이에요. 강제 수는 빼고 분석된 수만 집계해요.</p>
+<p>내 레이팅은 1000점부터 시작해요. 로젤과의 점수 차로 기대 승점을 구해 실제 승점과의 차이에 32를 곱해 반영해요. ${rulesText}</p>
+<p>게임 레이팅은 두 레이팅의 평균에 승리 시 200점을 더하고 패배 시 200점을 빼요. 2인 대전 기준은 1000점이에요. 분석 후에는 대국 길이에 따라 정확도를 최대 60% 반영해요. 짧은 대국일수록 오차가 커요. 공인 레이팅과는 별개예요.</p>
+<p><a href="engine/NOTICE.txt" target="_blank" rel="noopener">Stockfish.js · 소스와 저작권</a> · <a href="engine/Copying.txt" target="_blank" rel="noopener">GPL v3</a></p>`)
 </script>
 </body>
 </html>

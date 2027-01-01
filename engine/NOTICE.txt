@@ -1,0 +1,11 @@
+Stockfish.js 17.1 lite single-threaded (GPL v3)
+Unmodified JS and WASM, distributed as a separate UCI engine.
+Copyright 2025 Chess.com, LLC; Stockfish by T. Romstad, M. Costalba,
+J. Kiiski, G. Linscott and contributors. Nets by Linmiao Xu (linrock).
+License: Copying.txt
+Corresponding source, including build scripts, available without charge:
+https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f
+https://github.com/nmrugg/stockfish.js/archive/602fd7e1a571a2be71f242942db90483731f2a1f.tar.gz
+https://tests.stockfishchess.org/nns?network_name=nn-9067e33176e
+Build instructions: README.md and ./build.js --help in that source.
+Original binaries: npm stockfish@17.1.0, src/stockfish-17.1-lite-single-03e3232.*
