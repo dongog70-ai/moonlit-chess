@@ -321,7 +321,8 @@ body:not(.classic) .sq .unit.b{filter:drop-shadow(0 2px #201535)}
 .stamp{position:absolute;right:0;top:0;z-index:7;border:1px solid #201735;border-radius:50%;min-width:1.65em;height:1.65em;display:grid;place-items:center;font:bold clamp(11px,calc(var(--b)*.023),17px) Arial;color:#191332;pointer-events:none}
 #meter{position:absolute;left:5px;top:var(--p);bottom:var(--p);width:calc(var(--p) - 10px);min-width:6px;background:linear-gradient(to top,#fff6e2 var(--white),#110c28 var(--white));outline:1px solid #b598dc;border-radius:3px}
 #meter.reverse{transform:rotate(180deg)}
-main:not(.studying) #meter,.studying .ranks:has(+.files){display:none}
+#meter:not([hidden]) ~ .ranks{left:var(--p);width:10px;color:#fff;font:bold 10px Arial;text-shadow:0 1px 2px #171033;pointer-events:none;align-items:flex-start;justify-content:space-around}
+#meter:not([hidden]) ~ .ranks span{position:relative;top:-5%;left:2px}
 .studyTools{display:flex;gap:6px}
 .studyTools button{flex:1;min-height:34px;border:1px solid #997abd;border-radius:5px;background:#433467;color:#ffe3a5}
 .studyTools button:disabled{opacity:.5}
@@ -335,7 +336,7 @@ main:not(.studying) #meter,.studying .ranks:has(+.files){display:none}
 #grid{overscroll-behavior:contain}
 @media(max-width:860px){
  :root{--b:min(calc(100vw - 12px),610px);--p:clamp(12px,3.2vw,20px)}
- .studying #meter{left:3px;width:calc(var(--p) - 6px)}
+ #meter{left:3px;width:calc(var(--p) - 6px)}
  .studyTools{order:3}
  .report:not([hidden]){height:604px}
  .coach{min-height:82px}
@@ -354,6 +355,16 @@ main:not(.studying) #meter,.studying .ranks:has(+.files){display:none}
 #meter{outline-color:#cebcff}
 #runLine,#prev,#next{font-variant-emoji:text}
 @media(max-width:520px) and (max-height:890px){main:not(.studying){gap:8px;grid-template-rows:92px auto auto 45px}}
+#opening{position:absolute;top:0;left:50%;transform:translateX(-50%);line-height:calc(var(--p) - 2px);font-size:clamp(10px,calc(var(--p)*.62),14px);white-space:nowrap;color:var(--gold);background:var(--panel);padding:0 8px}
+#opening:empty{display:none}
+#lab .studyTools{order:0}
+#labTurn{font-size:18px;color:var(--gold)}
+#labScore,#lab small{color:#ddceff}
+#labLine,#labTip{padding:10px;border-radius:5px;background:#191536;line-height:1.8;overflow-wrap:anywhere}
+#labLine{overflow:auto;max-height:180px}
+#labTip{color:#a4ffd7}
+#leaveLab{color:var(--gold)}
+@media(max-width:860px){#lab:not([hidden]){height:auto;gap:10px}#labLine{max-height:100px}#meter:not([hidden]) ~ .ranks{font-size:8px}}
 </style>
 <!-- Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev)
 
@@ -494,7 +505,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div class="captures" id="farCaptures"></div>
 <section id="frame" aria-label="체스판">
 <svg class="corner"><use href="#corner"/></svg><svg class="corner"><use href="#corner"/></svg><svg class="corner"><use href="#corner"/></svg><svg class="corner"><use href="#corner"/></svg>
-<div id="meter" hidden></div><div class="grid" id="grid"></div><div class="ranks"></div><div class="files"></div>
+<span id="opening"></span><div id="meter" role="img" hidden></div><div class="grid" id="grid"></div><div class="ranks"></div><div class="files"></div>
 <div id="toast" role="status"></div>
 </section>
 <div class="captures" id="nearCaptures"></div>
@@ -523,9 +534,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <button id="chart" aria-label="형세 그래프에서 수 선택"></button>
 <div class="coach"><div class="face"></div><div><strong id="verdict"></strong><div id="explain" aria-live="polite"></div></div></div>
 <div class="compare"><button id="actual"></button><button id="better"></button></div>
-<div class="studyTools"><button id="retry"></button><button id="runLine"></button></div><div id="variation"></div>
+<div class="studyTools"><button id="retry"></button><button id="runLine"></button><button id="explore">자유 분석</button></div><div id="variation"></div>
 <div id="plies"></div>
 <div class="steps"><button id="prev" aria-label="이전 수">◀</button><button id="nextError">실수 찾기</button><button id="reviewFlip" aria-label="판 뒤집기"><svg><use href="#icoFlip"/></svg></button><button id="next" aria-label="다음 수">▶</button></div>
+</section>
+<section class="panel report" id="lab" hidden>
+<div class="reviewHead"><strong>자유 분석</strong><button id="leaveLab">돌아가기</button></div>
+<strong id="labTurn"></strong><span id="labScore" aria-live="polite"></span>
+<div id="labTip"></div>
+<div class="studyTools"><button id="labUndo">무르기</button><button id="labPlay">추천 수 두기</button></div>
+<div class="studyTools"><button id="labReset">분석 시작점</button><button id="labFlip">판 뒤집기</button></div>
+<div id="labLine"></div><small>양쪽 말을 직접 움직여 보세요. 분석 수순은 원래 대국과 레이팅에 반영되지 않아요.</small>
 </section>
 </main>
 <dialog><div class="dialogTop"><h2></h2><button aria-label="닫기" id="closeDialog"><svg><use href="#close"/></svg></button></div><div class="body"></div></dialog>
@@ -721,6 +740,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       this.history = [];
       this._states = [];
       this._seen = new Map([[positionKey(this), 1]]);
+    }
+    key(){return positionKey(this)}
+    playBookMove(san){
+      const moves=legal(this)
+      return this.play(moves.find(m=>notation(m,moves)===san))
+    }
+    quickScore(){
+      const end=this.status()
+      if(end.over)return end.winner?(end.winner==='w'?99999:-99999):0
+      return evaluate(this)*(this.turn==='w'?1:-1)
     }
     moves(from) {
       if (from !== undefined && (!Number.isInteger(from) || from < 0 || from > 63)) return [];
@@ -1189,6 +1218,7 @@ function draw(){
  board.innerHTML=html
  document.body.classList.toggle('classic',classic)
  showCaptures(g)
+ showContext(g)
  if(notes.size)markBoard()
  if(focused)board.querySelector('[data-sq="'+focused+'"]')?.focus({preventScroll:true})
  const labels=seq=>(coords?[...seq].map(x=>'<span>'+x+'</span>').join(''):'')
@@ -1212,10 +1242,12 @@ function paintTurn(){
 }
 let analyzing=false
 function render(){
+ if(exploring){refreshLab();return}
  if(analyzing){paintReport();return}
  $('#turn').disabled=!statusNow.over||!!preview
  $('#turn').title=statusNow.over?'대국 결과 다시 보기':''
- $('#reviewBtn').disabled=!game.history.length||bot()
+ $('#reviewBtn').disabled=bot()
+ $('#reviewBtn').textContent=game.history.length?'대국 리뷰':'자유 분석'
  $('.rival').classList.toggle('idle',local||statusNow.over||bot())
  draw();paintTurn();tick()
  $('#sound').innerHTML=svg(sound?'volume':'mute')
@@ -1335,7 +1367,7 @@ function play(m,dragged=false){
  }
 }
 function choose(i,dragged=false){
- if(analyzing&&retrying)return trySquare(i)
+ if(analyzing&&(retrying||exploring))return trySquare(i)
  if(analyzing)return
  if(preview){review(game.history.length);return}
  if(statusNow.over){result();return}
@@ -1360,7 +1392,7 @@ document.addEventListener('pointerdown',()=>boardTap=false,true)
 document.addEventListener('click',e=>{if(boardTap&&e.detail){boardTap=false;e.stopPropagation();e.preventDefault()}},true)
 board.addEventListener('pointerdown',e=>{
  boardTap=true
- if(!e.isPrimary||e.button!==0||analyzing&&!retrying||bot())return
+ if(!e.isPrimary||e.button!==0||analyzing&&!retrying&&!exploring||bot())return
  const i=indexOfSquare(e.target)
  if(i==null)return
  e.preventDefault();board.setPointerCapture(e.pointerId)
@@ -1368,7 +1400,7 @@ board.addEventListener('pointerdown',e=>{
 })
 board.addEventListener('pointermove',e=>{
  const pos=preview||game
- if(!drag||drag.id!==e.pointerId||(!retrying&&(bot()||statusNow.over||preview||analyzing))||pos.board[drag.i]?.[0]!==pos.turn)return
+ if(!drag||drag.id!==e.pointerId||(!retrying&&!exploring&&(bot()||statusNow.over||preview||analyzing))||pos.board[drag.i]?.[0]!==pos.turn)return
  if(!drag.el&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){
   if(selected!==drag.i)choose(drag.i)
   drag.el=board.querySelector('[data-sq="'+drag.i+'"] .unit')
@@ -1386,7 +1418,7 @@ board.addEventListener('pointerup',e=>{
  if(to!=null&&(!wasDrag||from!==+to))choose(+to,wasDrag)
  else draw()
 })
-board.onpointercancel=()=>{drag=null;right=null;if(analyzing)showPosition();else draw()}
+board.onpointercancel=()=>{drag=null;right=null;if(analyzing&&!exploring)showPosition();else draw()}
 board.onclick=e=>{const i=indexOfSquare(e.target);if(!e.detail&&i!=null)choose(+i)}
 board.onkeydown=e=>{
  const delta={ArrowUp:-8,ArrowDown:8,ArrowLeft:-1,ArrowRight:1}[e.key]
@@ -1478,7 +1510,7 @@ $('#guide').onclick=()=>{
  const moves={K:'모든 방향으로 한 칸',Q:'가로, 세로, 대각선으로 자유롭게',R:'가로 또는 세로로 자유롭게',B:'대각선으로 자유롭게',N:'두 칸 가고 옆으로 한 칸, 뛰어넘기 가능',P:'앞으로 한 칸, 처음엔 두 칸 가능. 잡을 때는 앞쪽 대각선 한 칸'}
  modal('기물 도감','<div class="guideList">'+[...'KQRBNP'].map(r=>'<div>'+piece('w'+r)+piece('b'+r)+'<div><strong>'+roles[r]+'</strong>'+(classic?'':'<small>'+names['w'+r]+' / '+names['b'+r]+'</small>')+'<p>'+moves[r]+'</p></div></div>').join('')+'</div><p>우클릭으로 칸을 표시하고 우클릭 드래그로 화살표를 그려요. 왼쪽 클릭으로 지워요.</p><p>기물을 누르고 목적지를 누르거나 드래그하세요. 캐슬링은 킹을 룩 쪽으로 두 칸 옮기면 됩니다. 폰은 끝줄에서 승격하고 앙파상도 가능해요.</p><p>판 위아래에는 각 진영이 잡은 말이 표시돼요. +숫자는 현재 남은 기물의 점수 차이예요. 폰 1점, 나이트·비숍 3점, 룩 5점, 퀸 9점으로 계산해요.</p>')
 }
-restore();render();setInterval(()=>{if(start&&!document.hidden)tick()},1000);queue()
+
 const extra=['그렇게 빤히 보면...\n제 수가 다 보이나요?', '모자에 달린 별이요?\n직접 꿰맸어요. 좀 삐뚤죠?', '메이드가 끝까지 가면\n누구로 변신시킬 건가요?', '잠깐, 지금 제 말에\n한눈팔고 있는 거죠?', '달이 지기 전에 한 판 더 해요.']
 let next=0
 const chat=()=>{
@@ -1593,6 +1625,7 @@ function analyze(moves,startIndex){
 }
 let task=null
 document.addEventListener('visibilitychange',()=>{
+ if(exploring){if(document.hidden)haltLab();else refreshLab();return}
  if(document.hidden){stopAnalysis();cancelAI();save()}
  else{
   if(bot())queue()
@@ -1628,7 +1661,7 @@ function startAnalysis(){
   if(statusNow.over)ratingPanel()
   if(analyzing){
    updateStats()
-   if(cursor===reports.length-1)showPosition()
+   if(!exploring&&cursor===reports.length-1)showPosition()
   }
   if(reports.length===keys.length)stopAnalysis()
  }
@@ -1721,6 +1754,7 @@ function trySquare(i){
  const g=preview
  const choices=selected<0?[]:g.moves(selected).filter(x=>x.to===i)
  const attempt=m=>{
+  if(exploring){if(preview.play(m))refreshLab();return}
   if(uci(m)===uci(reports[cursor].line[0])){
    resetStudy();alternative=true;showPosition();toast('정답! 추천 수를 찾았어요.')
   }else{selected=-1;draw();toast('다른 수를 찾아보세요.')}
@@ -1783,11 +1817,8 @@ function showPosition(){
  else if(!retrying)preview.play(chosen)
  draw()
  const score=r?(alternative||retrying?(cursor%2?-1:1)*r.best:r.value):0
- const meter=$('#meter')
- meter.style.setProperty('--white',(100*chance(score))+'%')
- meter.classList.toggle('reverse',flipped)
- meter.title=evaluation(score)
- meter.hidden=!r||retrying
+ meterScore(score,'리뷰')
+ $('#meter').hidden=!r||retrying
  if(!retrying&&!step&&r){
   if(!alternative&&mistake(r))arrow(m,'#cb284b')
   if(alternative||uci(best)!==uci(m)||!mistake(r))arrow(best,'#15875b')
@@ -1827,7 +1858,7 @@ function navigate(i){
  resetStudy()
  cursor=Math.max(0,Math.min(i,keys.length-1));alternative=false;paintReport()
 }
-$('#reviewBtn').onclick=()=>openReport()
+$('#reviewBtn').onclick=()=>game.history.length?openReport():enterLab()
 $('#exitReview').onclick=closeReport
 $('#prev').onclick=()=>navigate(cursor-1)
 $('#next').onclick=()=>navigate(cursor+1)
@@ -1858,6 +1889,7 @@ $('#nextError').onclick=()=>{
 }
 document.addEventListener('keydown',e=>{
  if(!analyzing||popup.open)return
+ if(exploring){if(e.key==='Escape')leaveLab();return}
  if(e.key==='Escape')closeReport()
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();navigate(cursor+(e.key==='ArrowLeft'?-1:1))}
 })
@@ -1868,6 +1900,116 @@ $('#aboutReview').onclick=()=>modal('분석과 레이팅',`
 <p>내 레이팅은 1000점부터 시작해요. 로젤과의 점수 차로 기대 승점을 구해 실제 승점과의 차이에 32를 곱해 반영해요. ${rulesText}</p>
 <p>게임 레이팅은 두 레이팅의 평균에 승리 시 200점을 더하고 패배 시 200점을 빼요. 2인 대전 기준은 1000점이에요. 분석 후에는 대국 길이에 따라 정확도를 최대 60% 반영해요. 짧은 대국일수록 오차가 커요. 공인 레이팅과는 별개예요.</p>
 <p><a href="engine/NOTICE.txt" target="_blank" rel="noopener">Stockfish.js · 소스와 저작권</a> · <a href="engine/Copying.txt" target="_blank" rel="noopener">GPL v3</a></p>`)
-</script>
+;
+const openingLines=[
+ ['킹스 폰 오프닝','e4'],['퀸스 폰 오프닝','d4'],['잉글리시 오프닝','c4'],['레티 오프닝','Nf3'],
+ ['오픈 게임','e4 e5'],['시칠리안 디펜스','e4 c5'],['프렌치 디펜스','e4 e6'],['카로칸 디펜스','e4 c6'],
+ ['스칸디나비안 디펜스','e4 d5'],['알레힌 디펜스','e4 Nf6'],['모던 디펜스','e4 g6'],['피르츠 디펜스','e4 d6 d4 Nf6 Nc3 g6'],
+ ['이탈리안 게임','e4 e5 Nf3 Nc6 Bc4'],['루이 로페즈','e4 e5 Nf3 Nc6 Bb5'],['스카치 게임','e4 e5 Nf3 Nc6 d4'],
+ ['페트로프 디펜스','e4 e5 Nf3 Nf6'],['필리도르 디펜스','e4 e5 Nf3 d6'],['킹스 갬빗','e4 e5 f4'],['비엔나 게임','e4 e5 Nc3'],
+ ['비숍 오프닝','e4 e5 Bc4'],['포 나이츠 게임','e4 e5 Nf3 Nc6 Nc3 Nf6'],['퀸스 갬빗','d4 d5 c4'],
+ ['퀸스 갬빗 수락','d4 d5 c4 dxc4'],['퀸스 갬빗 거절','d4 d5 c4 e6'],['슬라브 디펜스','d4 d5 c4 c6'],
+ ['런던 시스템','d4 d5 Bf4'],['런던 시스템','d4 d5 Nf3 Nf6 Bf4'],['런던 시스템','d4 Nf6 Bf4'],
+ ['킹스 인디언 디펜스','d4 Nf6 c4 g6 Nc3 Bg7 e4 d6'],['님조 인디언 디펜스','d4 Nf6 c4 e6 Nc3 Bb4'],
+ ['더치 디펜스','d4 f5'],['시칠리안 나이도프','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6']
+]
+// Position matching also recognizes different move orders.
+const openingIndex=new Map()
+for(const [title,line] of openingLines){
+ const g=new ChessGame()
+ for(const san of line.split(' ')){
+  if(!g.playBookMove(san))throw Error(line)
+ }
+ openingIndex.set(g.key(),title)
+}
+const named=new Map()
+function openingName(h){
+ const history=h.slice(0,14),seq=history.map(m=>m.san).join(' ')
+ if(!named.has(seq)){
+  let title=''
+  const g=new ChessGame()
+  for(const m of history){g.play(m);title=openingIndex.get(g.key())||title}
+  if(named.size>250)named.clear()
+  named.set(seq,title)
+ }
+ return named.get(seq)
+}
+function meterScore(n,source){
+ const bar=$('#meter')
+ bar.hidden=false
+ bar.style.setProperty('--white',100*chance(n)+'%')
+ bar.classList.toggle('reverse',flipped)
+ bar.title=source+' · 백 기준 '+evaluation(n)
+ bar.setAttribute('aria-label',bar.title)
+}
+function showContext(g){
+ $('#opening').textContent=openingName(g.history)
+ if(!analyzing||exploring&&!analysisBest)meterScore(g.quickScore(),'간이 평가')
+ if(exploring&&analysisBest&&selected===-1)arrow(analysisBest,'#15875b')
+}
+let exploring=false,fromReport=false,branch=[],pendingFish=null,branchID=0,delay,analysisBest=null
+function enterLab(){
+ if(bot()||exploring)return
+ fromReport=analyzing
+ if(!fromReport){
+  resumeClock=!!start;timer=elapsed();start=0
+  preview=new ChessGame()
+  for(const m of game.history)preview.play(m)
+ }
+ resetStudy()
+ exploring=analyzing=true
+ branch=preview.history.slice()
+ $('main').classList.add('studying')
+ $('#report').hidden=true;$('#lab').hidden=false
+ refreshLab()
+}
+function haltLab(){
+ branchID++;clearTimeout(delay);pendingFish?.stop();pendingFish=null
+}
+function leaveLab(){
+ haltLab();exploring=false;$('#lab').hidden=true
+ resetStudy()
+ if(fromReport){$('#report').hidden=false;paintReport()}
+ else closeReport()
+}
+function refreshLab(){
+ haltLab();selected=-1;drag=null;analysisBest=null;notes.clear();draw()
+ const g=preview,end=g.status(),seq=g.history
+ $('#labUndo').disabled=!seq.length
+ $('#labTurn').textContent=end.over?(end.winner?side(end.winner)+' 승리':'무승부'):side(g.turn)+' 차례'+(end.check?' · 체크':'')
+ $('#labScore').textContent='백 기준 '+evaluation(g.quickScore())
+ $('#labLine').textContent=seq.map((m,i)=>(i%2?'':1+(i>>1)+'. ')+m.san).join(' ')||'시작 위치'
+ $('#labLine').scrollTop=$('#labLine').scrollHeight
+ $('#labTip').textContent=end.over?'대국 종료 · 무르기로 다른 수를 살펴보세요.':'추천 수 계산 중…'
+ analysisBest=null;$('#labPlay').disabled=true
+ if(end.over||document.hidden)return
+ const id=branchID
+ delay=setTimeout(async()=>{
+  let fish
+  try{
+   pendingFish=fish=fishSession();await fish.init()
+   const result=await fish.run(seq.map(uci),'nodes 30000 depth 15')
+   if(id!==branchID)return
+   const line=decodePV(g,result.pv)
+   if(!line.length)throw Error('empty line')
+   const score=result.score*(g.turn==='w'?1:-1)
+   meterScore(score,'Stockfish')
+   $('#labScore').textContent='백 기준 '+evaluation(score)+' · 깊이 '+result.depth
+   $('#labTip').textContent='추천 진행  '+line.slice(0,6).map(m=>m.san).join('  ')
+   analysisBest=line[0];$('#labPlay').disabled=false
+   if(selected===-1)arrow(analysisBest,'#15875b')
+  }catch{
+   if(id===branchID)$('#labTip').textContent='엔진을 불러오지 못해 간이 평가만 표시해요.'
+  }finally{fish?.stop();if(pendingFish===fish)pendingFish=null}
+ },180)
+}
+$('#explore').onclick=enterLab
+$('#leaveLab').onclick=leaveLab
+$('#labUndo').onclick=()=>{preview.undo();refreshLab()}
+$('#labPlay').onclick=()=>{if(analysisBest&&preview.play(analysisBest))refreshLab()}
+$('#labReset').onclick=()=>{preview=new ChessGame();for(const m of branch)preview.play(m);refreshLab()}
+$('#labFlip').onclick=()=>{flipped=!flipped;refreshLab()}
+;
+restore();render();setInterval(()=>{if(start&&!document.hidden)tick()},1000);queue()</script>
 </body>
 </html>
