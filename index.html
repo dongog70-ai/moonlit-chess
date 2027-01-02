@@ -307,6 +307,53 @@ dialog a{color:#ffdc97}
  .turnLine{height:39px}.logTitle{margin-top:8px}
  .actions{margin-top:6px}
 }
+body:not(.classic) .sq .unit b{width:34%;height:34%;border-radius:32%;right:-2%;bottom:0}
+body:not(.classic) .sq .unit.P b{display:flex;width:32%;height:32%}
+body:not(.classic) .sq .unit.b b{background:#211638;color:#fff;border-color:#efe6ff}
+body:not(.classic) .sq .unit.w b{background:#fff7df;color:#211638;border-color:#332443}
+body:not(.classic) .sq .unit.w{filter:drop-shadow(0 1px white) drop-shadow(0 -1px white)}
+body:not(.classic) .sq .unit.b{filter:drop-shadow(0 2px #201535)}
+.sq.origin:not(.active,.danger,.hinted){background:#d3b887;box-shadow:inset 0 0 0 3px #efc06c}
+.sq.dest:not(.active,.danger,.hinted){background:#ffe184;box-shadow:inset 0 0 0 3px #eea655}
+.sq.danger{box-shadow:inset 0 0 0 4px #cf2047,inset 0 0 18px #ff254f}
+.sq.take:after{z-index:2;border-color:#df2850;border-radius:12%;box-shadow:0 0 0 1px white}
+.sq.marked:before{content:'';position:absolute;inset:0;background:#ff634789;z-index:3}
+.stamp{position:absolute;right:0;top:0;z-index:7;border:1px solid #201735;border-radius:50%;min-width:1.65em;height:1.65em;display:grid;place-items:center;font:bold clamp(11px,calc(var(--b)*.023),17px) Arial;color:#191332;pointer-events:none}
+#meter{position:absolute;left:5px;top:var(--p);bottom:var(--p);width:calc(var(--p) - 10px);min-width:6px;background:linear-gradient(to top,#fff6e2 var(--white),#110c28 var(--white));outline:1px solid #b598dc;border-radius:3px}
+#meter.reverse{transform:rotate(180deg)}
+main:not(.studying) #meter,.studying .ranks:has(+.files){display:none}
+.studyTools{display:flex;gap:6px}
+.studyTools button{flex:1;min-height:34px;border:1px solid #997abd;border-radius:5px;background:#433467;color:#ffe3a5}
+.studyTools button:disabled{opacity:.5}
+#explain{max-height:6em;overflow:auto}
+#plies{min-height:62px}
+#plies small{font-size:11px}
+#variation{overflow:auto;max-width:100%}
+.report{overflow:auto}
+#chart{touch-action:pan-y}
+#grid,.sq,.unit{-webkit-user-select:none;user-select:none;touch-action:none}
+#grid{overscroll-behavior:contain}
+@media(max-width:860px){
+ :root{--b:min(calc(100vw - 12px),610px);--p:clamp(12px,3.2vw,20px)}
+ .studying #meter{left:3px;width:calc(var(--p) - 6px)}
+ .studyTools{order:3}
+ .report:not([hidden]){height:604px}
+ .coach{min-height:82px}
+ body:not(.classic) .sq .unit b{width:36%;height:36%}
+ .classic .sq .unit b{height:91%;width:91%}
+ .report{min-width:0}
+ #explain{font-size:12px}
+}
+@media(min-width:861px) and (max-height:820px){
+ .report:not([hidden]){gap:6px;padding:12px}
+ #chart{height:40px}
+}
+#frame{height:var(--b);flex:none}
+#grid{position:absolute;inset:var(--p);width:auto;height:auto;grid-template:repeat(8,minmax(0,1fr))/repeat(8,minmax(0,1fr))}
+#grid .sq{min-width:0;min-height:0}
+#meter{outline-color:#cebcff}
+#runLine,#prev,#next{font-variant-emoji:text}
+@media(max-width:520px) and (max-height:890px){main:not(.studying){gap:8px;grid-template-rows:92px auto auto 45px}}
 </style>
 <!-- Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev)
 
@@ -447,7 +494,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div class="captures" id="farCaptures"></div>
 <section id="frame" aria-label="체스판">
 <svg class="corner"><use href="#corner"/></svg><svg class="corner"><use href="#corner"/></svg><svg class="corner"><use href="#corner"/></svg><svg class="corner"><use href="#corner"/></svg>
-<div class="grid" id="grid"></div><div class="ranks"></div><div class="files"></div>
+<div id="meter" hidden></div><div class="grid" id="grid"></div><div class="ranks"></div><div class="files"></div>
 <div id="toast" role="status"></div>
 </section>
 <div class="captures" id="nearCaptures"></div>
@@ -476,7 +523,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <button id="chart" aria-label="형세 그래프에서 수 선택"></button>
 <div class="coach"><div class="face"></div><div><strong id="verdict"></strong><div id="explain" aria-live="polite"></div></div></div>
 <div class="compare"><button id="actual"></button><button id="better"></button></div>
-<div id="variation"></div>
+<div class="studyTools"><button id="retry"></button><button id="runLine"></button></div><div id="variation"></div>
 <div id="plies"></div>
 <div class="steps"><button id="prev" aria-label="이전 수">◀</button><button id="nextError">실수 찾기</button><button id="reviewFlip" aria-label="판 뒤집기"><svg><use href="#icoFlip"/></svg></button><button id="next" aria-label="다음 수">▶</button></div>
 </section>
@@ -733,6 +780,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     bestMove(level = 2) {
       const choices = legal(this);
       if (this.status(choices).over) return null;
+      const book=bookMoves(this.history)
+      if(book.length && Math.random() < [0,.35,.5,.7,.82,.88,.92][level]){
+        const pick=book[Math.floor(Math.random()*book.length)]
+        const found=choices.find(m=>notation(m,choices)===pick)
+        if(found)return found
+      }
       return chooseMove(this, choices, Number(level));
     }
   }
@@ -783,7 +836,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const other = Math.floor(Math.random() * (i + 1));
       [choices[i], choices[other]] = [choices[other], choices[i]];
     }
-    if (!played && Math.random() < [0, .65, .32, .09, .015, 0, 0][level]) return choices[0];
+
     const hard = level >= 4;
     const deadline = performance.now() + [0, 45, 70, 100, 165, 260, 410][level];
     const timeout = Symbol('search timeout');
@@ -826,17 +879,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     // Keep the last fully searched iteration if time runs out in a deeper one.
     let winner = ordered(choices)[0];
-    const maxDepth = played ? 5 : [0, 1, 1, 2, 3, 4, 6][level];
+    const maxDepth = played ? 5 : [0, 1, 2, 2, 3, 4, 6][level];
     try {
       for (let depth = 1; depth <= maxDepth; depth++) {
         let best = -Infinity;
         let current = winner, actual, scorePlayed, line;
+        const pool=[];
         for (const move of choices) {
           const state = apply(pos, move);
           const key = positionKey(pos), previous = seen.get(key) || 0;
           seen.set(key, previous + 1);
-          const noise = played ? 0 : Math.random() * [0, 210, 110, 65, 28, 10, 3][level];
-          const score = previous >= 2 ? 0 : noise - search(depth - 1, -Infinity, move === played ? Infinity : noise - best, 1);
+          const sample=!played && level<=4 && depth===1;
+          const score = previous >= 2 ? 0 : -search(depth - 1, -Infinity, sample||move===played ? Infinity : -best, 1);
+          if(sample)pool.push({move,score});
           if (played) {
             const pv = [move, ...(previous >= 2 ? [] : lines[1])];
             if (move === played) { scorePlayed = score; actual = pv; }
@@ -847,6 +902,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (score > best) { best = score; current = move; }
         }
         if (played) report = {best, score: scorePlayed, actual, line, depth, forced: choices.length === 1};
+        // Keep weaker choices inside a material-loss budget, even on a bad roll.
+        if(pool.length && best<mate-1000 && Math.random()<[0,.92,.68,.36,.12][level]){
+          const cap=[0,240,155,95,55][level];
+          const options=pool.sort((a,b)=>b.score-a.score).filter(x=>best-x.score<=cap).slice(0,[0,10,7,5,3][level]);
+          const weights=options.map(x=>Math.exp((x.score-best)/(cap*.55)));
+          let roll=Math.random()*weights.reduce((a,b)=>a+b);
+          return (options.find((x,i)=>(roll-=weights[i])<=0)||options[0]).move;
+        }
         winner = current;
         if (best > mate - 1000) break;
         choices.splice(choices.indexOf(winner), 1);
@@ -858,6 +921,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return played ? report : winner;
   }
 
+  // Shared repertoire: only exact position histories are treated as theory.
+  const openings=[
+    'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7','e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6',
+    'e4 e5 Nf3 Nc6 d4 exd4 Nxd4','e4 e5 Nf3 Nf6','e4 e5 Bc4 Nf6',
+    'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6','e4 c5 Nf3 Nc6 d4 cxd4 Nxd4',
+    'e4 e6 d4 d5 Nc3 Nf6','e4 c6 d4 d5 e5 Bf5','e4 d5 exd5 Qxd5 Nc3',
+    'd4 d5 c4 e6 Nc3 Nf6','d4 d5 c4 c6 Nf3 Nf6','d4 d5 Nf3 Nf6 Bf4',
+    'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6','d4 Nf6 c4 e6 Nc3 Bb4','c4 e5 Nc3 Nf6',
+    'Nf3 d5 d4 Nf6','c4 c5 Nc3 Nc6'
+  ].map(line=>line.split(' '))
+  globalThis.bookMoves=h=>openings.filter(line=>line.length>h.length&&h.every((m,i)=>line[i]===m.san)).map(line=>line[h.length])
   globalThis.ChessGame = ChessGame;
 })();
 </script>
@@ -976,7 +1050,8 @@ function decodePV(g,pv){
 }
 async function fishReport(fish,g,m){
  const moves=g.history.map(uci),played=uci(m)
- const best=await fish.run(moves,'nodes 26000 depth 14')
+ const mobile=matchMedia('(pointer:coarse)').matches
+ const best=await fish.run(moves,mobile?'nodes 18000 depth 13':'nodes 32000 depth 15')
  if(!best.pv)throw Error('no PV')
  const other=best.pv[0]===played?best:await fish.run(moves,'nodes 19000 depth '+best.depth+' searchmoves '+played)
  if(other.pv?.[0]!==played)throw Error('invalid move')
@@ -987,7 +1062,13 @@ async function fishReport(fish,g,m){
   return end.over?(end.winner?99999:0):estimate
  }
  const a=score(actual,other.score),b=score(line,best.score)
- return {actual,line:a>=b?actual:line,best:Math.max(a,b),score:a,depth:best.depth,forced:g.moves().length===1,fish:true}
+ let runner
+ if(other===best&&g.moves().length>1&&!bookMoves(g.history).includes(m.san)){
+  const rest=g.moves().map(uci).filter(x=>x!==played)
+  const alt=await fish.run(moves,'nodes 10000 depth '+best.depth+' searchmoves '+rest.join(' '))
+  if(alt.pv&&rest.includes(alt.pv[0])&&alt.depth>=best.depth-3)runner=alt.score
+ }
+ return {runner,actual,line:a>=b?actual:line,best:Math.max(a,b),score:a,depth:best.depth,forced:g.moves().length===1,fish:true}
 }
 ;
 'use strict'
@@ -1003,6 +1084,7 @@ let game=new ChessGame(), level=3, local=false, human='w', flipped=false, select
 let statusNow=game.status()
 const bot=()=>!local&&game.turn!==human&&!statusNow.over
 const elapsed=()=>timer+(start?Date.now()-start:0)
+const notes=new Map()
 const board=$('#grid')
 const popup=$('dialog')
 const note=t=>{speech=t;$('#quote').textContent=t}
@@ -1097,7 +1179,7 @@ function draw(){
   let i=flipped?63-k:k, p=g.board[i],label=rankName(i)+(p?' '+side(p[0])+' '+roles[p[1]]+(classic?'':' '+names[p]):'')
   const move=moves.find(m=>m.to===i)
   const cls=[(k+(k>>3))%2?'dark':'light']
-  if(last&&(last.from===i||last.to===i))cls.push('recent')
+  if(last&&(last.from===i||last.to===i))cls.push('recent',last.to===i?'dest':'origin')
   if(check&&p===g.turn+'K')cls.push('danger')
   if(selected===i)cls.push('active')
   if(move&&marks)cls.push(move.captured?'take':'legal')
@@ -1107,6 +1189,7 @@ function draw(){
  board.innerHTML=html
  document.body.classList.toggle('classic',classic)
  showCaptures(g)
+ if(notes.size)markBoard()
  if(focused)board.querySelector('[data-sq="'+focused+'"]')?.focus({preventScroll:true})
  const labels=seq=>(coords?[...seq].map(x=>'<span>'+x+'</span>').join(''):'')
  $('.files').innerHTML=labels(flipped?'hgfedcba':'abcdefgh')
@@ -1158,6 +1241,7 @@ function render(){
  }
 }
 function review(n){
+ notes.clear()
  if(bot()){toast('로젤이 수를 두면 볼 수 있어요.');return}
  preview=null;selected=-1;hint=null
  if(n<game.history.length){preview=new ChessGame();game.history.slice(0,n).forEach(m=>preview.play(m))}
@@ -1182,35 +1266,53 @@ function ending(){
  if(!statusNow.winner)return '무승부'
  return local?side(statusNow.winner)+' 승리':statusNow.winner===human?'승리!':'패배'
 }
+function localSearch(level){
+ const src=$('#engine').textContent+'\nonmessage=e=>{const g=new ChessGame();for(const m of e.data.moves)g.play(m);postMessage(g.bestMove(e.data.level))}'
+ return new Promise(resolve=>{
+  const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}))
+  try{
+   const w=new Worker(url)
+   const end=m=>{clearTimeout(limit);w.terminate();if(botEngine===job)botEngine=null;resolve(m)}
+   const job=botEngine={stop:()=>end(null)},limit=setTimeout(job.stop,4000)
+   w.onmessage=e=>end(e.data)
+   w.onerror=job.stop
+   w.postMessage({moves:game.history,level})
+  }catch{resolve(null)}finally{URL.revokeObjectURL(url)}
+ })
+}
 let botEngine
 function cancelAI(){clearTimeout(aiJob);generation++;botEngine?.stop();botEngine=null}
 function queue(){
  cancelAI()
- if(!bot())return
+ if(!bot()||document.hidden)return
  const current=generation
  aiJob=setTimeout(async()=>{
  if(current!==generation||!bot())return
- if(popup.open){queue();return}
+ if(document.hidden||popup.open){queue();return}
  let m
  if(level>=5){
   let worker
   try{
    botEngine=worker=fishSession()
    await worker.init(levels[level])
-   const answer=await worker.run(game.history.map(uci),'nodes 36000')
+   const answer=await worker.run(game.history.map(uci),level===5?'nodes 18000':'nodes 52000')
    if(current!==generation)return
    m=game.moves().find(move=>uci(move)===answer.move)
   }catch{}finally{worker?.stop();if(botEngine===worker)botEngine=null}
   if(current!==generation||!bot())return
-  if(popup.open){queue();return}
+  if(document.hidden||popup.open){queue();return}
   if(!m){unrate('기본 엔진');toast('기본 엔진 · 연습 대국')}
  }
- if(!m)m=game.bestMove(level)
- if(m)play(m)
+ if(!m)m=await localSearch(level)
+ if(current!==generation||!bot()||analyzing)return
+ if(popup.open||document.hidden){queue();return}
+ if(!m){unrate('워커 오류');m=game.bestMove(1)}
+ play(m)
  },860)
 }
 function play(m,dragged=false){
- if(!game.play(m))return
+ if(analyzing||!game.play(m))return
+ drag=null;notes.clear()
  const move=game.history.at(-1)
  if(!start)start=Date.now()
  hint=null;selected=-1;toast('')
@@ -1229,10 +1331,11 @@ function play(m,dragged=false){
  else{
   queue()
   // Batch completed turns on the opponent's idle time, without revealing any suggestions.
-  if(!bot()&&game.history.length>=4&&game.history.length-reports.length>=4&&!task)startAnalysis()
+  if(!matchMedia("(pointer:coarse)").matches&&!bot()&&game.history.length>=4&&game.history.length-reports.length>=4&&!task)startAnalysis()
  }
 }
 function choose(i,dragged=false){
+ if(analyzing&&retrying)return trySquare(i)
  if(analyzing)return
  if(preview){review(game.history.length);return}
  if(statusNow.over){result();return}
@@ -1257,20 +1360,24 @@ document.addEventListener('pointerdown',()=>boardTap=false,true)
 document.addEventListener('click',e=>{if(boardTap&&e.detail){boardTap=false;e.stopPropagation();e.preventDefault()}},true)
 board.addEventListener('pointerdown',e=>{
  boardTap=true
- if(!e.isPrimary||e.button!==0)return
+ if(!e.isPrimary||e.button!==0||analyzing&&!retrying||bot())return
  const i=indexOfSquare(e.target)
  if(i==null)return
  e.preventDefault();board.setPointerCapture(e.pointerId)
  drag={i:+i,x:e.clientX,y:e.clientY,id:e.pointerId}
 })
 board.addEventListener('pointermove',e=>{
- if(!drag||drag.id!==e.pointerId||bot()||statusNow.over||preview||game.board[drag.i]?.[0]!==game.turn)return
+ const pos=preview||game
+ if(!drag||drag.id!==e.pointerId||(!retrying&&(bot()||statusNow.over||preview||analyzing))||pos.board[drag.i]?.[0]!==pos.turn)return
  if(!drag.el&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){
   if(selected!==drag.i)choose(drag.i)
   drag.el=board.querySelector('[data-sq="'+drag.i+'"] .unit')
   drag.el.classList.add('held')
  }
- if(drag.el)drag.el.style.transform='translate('+(e.clientX-drag.x)+'px,'+(e.clientY-drag.y)+'px)'
+ if(drag.el){
+  const cell=board.children[flipped?63-drag.i:drag.i].getBoundingClientRect()
+  drag.el.style.transform='translate('+(e.clientX-cell.left-cell.width/2)+'px,'+(e.clientY-cell.top-cell.height/2)+'px)'
+ }
 })
 board.addEventListener('pointerup',e=>{
  if(!drag||drag.id!==e.pointerId)return
@@ -1279,7 +1386,7 @@ board.addEventListener('pointerup',e=>{
  if(to!=null&&(!wasDrag||from!==+to))choose(+to,wasDrag)
  else draw()
 })
-board.onpointercancel=()=>{drag=null;draw()}
+board.onpointercancel=()=>{drag=null;right=null;if(analyzing)showPosition();else draw()}
 board.onclick=e=>{const i=indexOfSquare(e.target);if(!e.detail&&i!=null)choose(+i)}
 board.onkeydown=e=>{
  const delta={ArrowUp:-8,ArrowDown:8,ArrowLeft:-1,ArrowRight:1}[e.key]
@@ -1291,11 +1398,13 @@ document.addEventListener('keydown',e=>{
 })
 $('#flip').onclick=()=>{flipped=!flipped;sfx('tap');draw();save()}
 $('#sound').onclick=()=>{sound=!sound;sfx('tap');render();save()}
-$('#hint').onclick=()=>{
+$('#hint').onclick=async()=>{
  if(hint){hint=null;selected=-1;toast('');render();return}
  unrate('힌트')
- const move=game.bestMove(4)
- if(!move)return
+ const stamp=generation
+ $('#hint').disabled=true
+ const move=await localSearch(4)
+ if(stamp!==generation||analyzing||preview||popup.open||!move){paintTurn();return}
  selected=move.from;hint=move;sfx('tap');render()
  toast((classic?roles[move.piece[1]]:names[move.piece])+'  '+rankName(move.from)+' → '+rankName(move.to))
 }
@@ -1303,7 +1412,7 @@ $('#undo').onclick=()=>{
  stopAnalysis()
  unrate('무르기')
  if(finished){finished=null;practice='종료 후 무르기'}
- cancelAI();game.undo()
+ drag=null;notes.clear();cancelAI();game.undo()
  if(!local&&game.turn!==human)game.undo()
  statusNow=game.status();selected=-1;hint=null;toast('')
  if(!game.history.length){start=timer=0}
@@ -1341,7 +1450,7 @@ function newDialog(){
  })
  $('#begin').onclick=()=>{
  stopAnalysis();reports=[];keys=[];finished=null;practice=''
- cancelAI();game=new ChessGame();selected=-1;preview=hint=null;local=duel;level=strength;human=duel?'w':who;flipped=human==='b'
+ drag=null;notes.clear();cancelAI();game=new ChessGame();selected=-1;preview=hint=null;local=duel;level=strength;human=duel?'w':who;flipped=human==='b'
  statusNow=game.status();start=timer=0;toast('');sfx('undo')
  popup.close();note(local?'백부터 시작해요.':human==='b'?'그럼 제가 먼저 둘게요.':opening);render();save();queue()
  }
@@ -1367,9 +1476,9 @@ $('#settings').onclick=()=>{
 }
 $('#guide').onclick=()=>{
  const moves={K:'모든 방향으로 한 칸',Q:'가로, 세로, 대각선으로 자유롭게',R:'가로 또는 세로로 자유롭게',B:'대각선으로 자유롭게',N:'두 칸 가고 옆으로 한 칸, 뛰어넘기 가능',P:'앞으로 한 칸, 처음엔 두 칸 가능. 잡을 때는 앞쪽 대각선 한 칸'}
- modal('기물 도감','<div class="guideList">'+[...'KQRBNP'].map(r=>'<div>'+piece('w'+r)+piece('b'+r)+'<div><strong>'+roles[r]+'</strong>'+(classic?'':'<small>'+names['w'+r]+' / '+names['b'+r]+'</small>')+'<p>'+moves[r]+'</p></div></div>').join('')+'</div><p>기물을 누르고 목적지를 누르거나 드래그하세요. 캐슬링은 킹을 룩 쪽으로 두 칸 옮기면 됩니다. 폰은 끝줄에서 승격하고 앙파상도 가능해요.</p><p>판 위아래에는 각 진영이 잡은 말이 표시돼요. +숫자는 현재 남은 기물의 점수 차이예요. 폰 1점, 나이트·비숍 3점, 룩 5점, 퀸 9점으로 계산해요.</p>')
+ modal('기물 도감','<div class="guideList">'+[...'KQRBNP'].map(r=>'<div>'+piece('w'+r)+piece('b'+r)+'<div><strong>'+roles[r]+'</strong>'+(classic?'':'<small>'+names['w'+r]+' / '+names['b'+r]+'</small>')+'<p>'+moves[r]+'</p></div></div>').join('')+'</div><p>우클릭으로 칸을 표시하고 우클릭 드래그로 화살표를 그려요. 왼쪽 클릭으로 지워요.</p><p>기물을 누르고 목적지를 누르거나 드래그하세요. 캐슬링은 킹을 룩 쪽으로 두 칸 옮기면 됩니다. 폰은 끝줄에서 승격하고 앙파상도 가능해요.</p><p>판 위아래에는 각 진영이 잡은 말이 표시돼요. +숫자는 현재 남은 기물의 점수 차이예요. 폰 1점, 나이트·비숍 3점, 룩 5점, 퀸 9점으로 계산해요.</p>')
 }
-restore();render();setInterval(tick,500);queue()
+restore();render();setInterval(()=>{if(start&&!document.hidden)tick()},1000);queue()
 const extra=['그렇게 빤히 보면...\n제 수가 다 보이나요?', '모자에 달린 별이요?\n직접 꿰맸어요. 좀 삐뚤죠?', '메이드가 끝까지 가면\n누구로 변신시킬 건가요?', '잠깐, 지금 제 말에\n한눈팔고 있는 거죠?', '달이 지기 전에 한 판 더 해요.']
 let next=0
 const chat=()=>{
@@ -1384,51 +1493,96 @@ $('.talk').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();ch
 ;
 // The worker receives only moves from this device. Cache the unchanged prefix for repeat visits.
 let reports=[], keys=[], cursor=0, alternative=false, resumeClock=false
-const grades=['최선','좋은 수','부정확','실수','큰 실수','강제 수']
-const tones=['#80efbe','#99d7ff','#ffe089','#ffaf7e','#ff89a4','#d6bdff']
+const grades=['최선수','좋은 수','부정확','실수','대악수','강제수','신의 한 수','훌륭한 수','뛰어난 수','이론수','기회 놓침']
+const symbols=['★','✓','?!','?','??','→','!!','!','◆','▤','↯']
+const tones=['#80efbe','#99d7ff','#ffe089','#ffaf7e','#ff89a4','#d6bdff','#49f8ed','#80cfff','#b6e895','#dcc099','#ffaa75']
+const mistake=r=>[2,3,4,10].includes(r?.grade)
 const mateScore=n=>Math.abs(n)>99000
+const chance=cp=>1/(1+Math.exp(-cp/275))
 function evaluation(n){
  if(Math.abs(n)===99999)return (n>0?'백':'흑')+' 체크메이트'
  if(mateScore(n))return (n>0?'백':'흑')+' 메이트 '+Math.ceil((100000-Math.abs(n))/2)
  return (n>0?'+':'')+(n/100).toFixed(2)
 }
-function assess(r){
- const gap=r.best-r.score
- const savesMate=r.best>99000&&r.score<=99000
- const givesMate=r.score< -99000&&r.best>=-99000
- const loss=mateScore(r.best)&&mateScore(r.score)&&Math.sign(r.best)===Math.sign(r.score)?Math.min(30,gap*5):gap
- r.grade=r.forced?5:!loss?0:savesMate||givesMate||loss>=250?4:loss>=100?3:loss>=45?2:1
- // Bounded expected-score loss: don't penalize a small slip in a won position as harshly.
- const chance=cp=>1/(1+Math.exp(-cp/275))
+function assess(r,g){
+ const m=r.actual[0],reply=r.actual[1],gap=r.best-r.score
  const drop=Math.max(0,chance(r.best)-chance(r.score))
- r.accuracy=100*Math.exp(-5*drop)
- r.value=(r.actual[0].piece[0]==='w'?1:-1)*r.score
+ const miss=r.best>99000&&r.score<=99000,blunder=r.score< -99000&&r.best>=-99000
+ const value=p=>p?material[p[1]]:0
+ const sacrifice=reply?.captured&&reply.to===m.to&&value(reply.captured)>=3&&
+  value(reply.captured)>value(m.captured)+value(r.actual[2]?.captured)
+ const unique=Number.isFinite(r.runner)&&chance(r.best)-chance(r.runner)>.14
+ const book=bookMoves(g.history).includes(m.san)
+ const lostChance=r.best>=135&&r.score<55&&drop>.12
+ r.grade=r.forced?5:blunder?4:miss||lostChance?10:drop>=.26?4:drop>=.12?3:drop>=.045?2:
+  book&&gap<55?9:!gap&&sacrifice&&r.best>=-30&&r.actual.length>=3?6:
+  !gap&&unique?7:!gap?0:drop<.016?8:1
+ r.drop=drop;r.accuracy=100*Math.exp(-5*drop)
+ r.value=(m.piece[0]==='w'?1:-1)*r.score
  return r
 }
-function explain(r){
- const [m,counter]=r.actual, [best]=r.line
- const obj=p=>roles[p[1]]+(p[1]==='N'?'를':'을')
- const describe=m=>obj(m.piece)+' '+rankName(m.to)+' 칸으로'
- if(m.san.endsWith('#'))return '체크메이트! 상대 킹이 빠져나갈 곳이 없어요.'
- if(r.forced)return '여기서는 이 수만 규칙상 가능해요.'
- if(r.best>99000&&r.score<=99000)return best.san+'로 시작하면 '+Math.ceil((100000-r.best)/2)+'수 안에 메이트가 보여요.'
- if(r.score< -99000&&r.best>=-99000&&!counter)return '상대에게 강제 메이트를 허용했어요. '+best.san+'를 살펴봐요.'
- if(r.score< -99000&&r.best>=-99000)return counter?.san.endsWith('#')?counter.san+' 한 방에 끝나요. '+best.san+'로 막을 수 있었어요.':counter.san+'부터 강제 메이트가 보여요. '+best.san+'를 살펴봐요.'
- if(r.best< -99000)return '어느 수를 둬도 상대에게 강제 메이트가 보여요.'
- if(r.score>99000)return '이 수부터 '+Math.ceil((100000-r.score)/2)+'수 안에 메이트를 노릴 수 있어요.'
- if(r.grade>=2){
- if(counter?.captured)return counter.san+'로 '+obj(counter.captured)+' 잡힐 수 있어요. '+best.san+'가 더 유리해요.'
- if(best.captured)return best.san+'로 상대 '+obj(best.captured)+' 잡는 편이 유리했어요.'
- if(best.san.startsWith('O-O'))return '캐슬링으로 킹을 옮기고 룩을 꺼내는 편이 좋아요.'
- return (counter?counter.san+' 응수가 있어요. ':'')+best.san+'보다 평가가 '+((r.best-r.score)/100).toFixed(2)+'점 낮아요.'
+// Geometric motifs are described as attacks, never as guaranteed material wins.
+function motif(g,m){
+ const p=g.board[m.to],enemy=g.turn
+ const ray=(from,to)=>{
+  const x=(to&7)-(from&7),y=(to>>3)-(from>>3)
+  if(!x||!y)return 'QR'.includes(p[1])?Math.sign(x)+8*Math.sign(y):0
+  return Math.abs(x)===Math.abs(y)&&'QB'.includes(p[1])?Math.sign(x)+8*Math.sign(y):0
  }
- if(m.promotion)return roles[m.promotion]+' 승격으로 전력이 늘었어요!'
- if(m.san.startsWith('O-O'))return '캐슬링으로 킹과 룩을 한 번에 옮겼어요.'
- if(m.captured)return '상대 '+obj(m.captured)+' 잡았네요. '+(counter?.captured?counter.san+'로 되잡는 수도 보세요.':'엔진도 높게 본 선택이에요.')
- if(m.san.endsWith('+'))return '체크! 상대는 먼저 킹을 지켜야 해요.'
- if([27,28,35,36].includes(m.to))return '중앙에 자리를 잡았어요. 주변 칸을 노리기 좋죠.'
- if('NB'.includes(m.piece[1])&&[0,7].includes(m.from>>3))return '첫 줄에서 '+obj(m.piece)+' 꺼내 전개했어요.'
- return r.grade===0?describe(m)+' 옮기는 게 가장 높은 평가를 받았어요.':'추천 수와 평가 차이가 폰 반 개보다 작아요.'
+ const hit=[]
+ for(let i=0;i<64;i++){
+  const t=g.board[i]
+  if(!t||t[0]!==enemy)continue
+  const dx=Math.abs((i&7)-(m.to&7)),dy=(i>>3)-(m.to>>3)
+  const step=ray(m.to,i)
+  if(step){
+   let j=m.to+step
+   while(j!==i&&!g.board[j])j+=step
+   if(j!==i)continue
+   const k=g.board.indexOf(enemy+'K')
+   if(t[1]!=='K'&&ray(m.to,k)===step&&Math.abs(k-m.to)>Math.abs(i-m.to)){
+    j=i+step;while(j!==k&&!g.board[j])j+=step
+    if(j===k)return rankName(i)+'의 '+roles[t[1]]+' 뒤에 킹이 있어 핀이 걸려요.'
+   }
+  }else if(!(p[1]==='N'&&dx*Math.abs(dy)===2||p[1]==='P'&&dx===1&&dy===(p[0]==='w'?-1:1)))continue
+  if(t[1]!=='P')hit.push(rankName(i)+' '+roles[t[1]])
+ }
+ if(hit.length>1)return hit.slice(0,2).join(' · ')+' 동시 공격이에요. 포크가 생겼어요.'
+ return ''
+}
+function explain(r){
+ const [m,counter,third]=r.actual,[best,answer]=r.line
+ const reply=counter?' '+counter.san+' 응수가 있어요.':''
+ const alt=' 추천은 '+best.san+(answer?' → '+answer.san:'')+'.'
+ if(m.san.endsWith('#'))return m.san+' 체크메이트! 상대 킹이 피해 갈 칸도, 체크를 막을 수도 없어요.'
+ if(r.forced)return m.san+'만 가능한 국면이에요. 정확도 계산에서 제외해요.'
+ if(r.best>99000&&r.score<=99000)return Math.ceil((100000-r.best)/2)+'수 메이트 기회를 놓쳤어요.'+alt
+ if(r.score< -99000&&r.best>=-99000)return (counter?.san||'상대의 응수')+'로 강제 메이트를 허용했어요.'+alt
+ if(r.grade===6)return counter.san+'로 '+roles[counter.captured[1]]+'을 내줘도 '+third.san+'로 이어지는 희생이에요.'
+ if(mistake(r)){
+  if(counter?.captured){
+   const after=new ChessGame()
+   for(let i=0;i<=cursor;i++)after.play(game.history[i])
+   if(after.play(counter)&&!after.status().over&&!after.moves().some(x=>x.to===counter.to&&x.captured))
+    return counter.san+'로 '+roles[counter.captured[1]]+'을 잡으면 바로 되잡지 못해요.'+alt
+   return counter.san+'로 '+roles[counter.captured[1]]+'을 잡을 수 있어요.'+alt
+  }
+  if(best.captured)return rankName(best.to)+'에서 '+roles[best.captured[1]]+'을 잡는 편이 유리해요.'+alt
+  if(best.san.startsWith('O-O'))return '캐슬링으로 킹을 중앙에서 빼는 편이 나아요.'+alt
+  return '예상 승점이 '+(100*r.drop).toFixed(1)+'%p 낮아져요.'+reply+alt
+ }
+ const pos=new ChessGame()
+ for(let i=0;i<=cursor;i++)pos.play(game.history[i])
+ const tactic=motif(pos,m)
+ if(tactic)return tactic+reply
+ if(r.grade===7)return '차선수와 예상 승점 차이가 큰 수예요.'+reply
+ if(m.promotion)return roles[m.promotion]+' 승격으로 전력이 늘었어요.'
+ if(m.san.startsWith('O-O'))return '캐슬링으로 킹을 중앙에서 빼고 룩을 전개했어요.'+reply
+ if(m.captured)return rankName(m.to)+'에서 '+roles[m.captured[1]]+'을 잡았어요.'+reply
+ if(m.san.endsWith('+'))return m.san+' 체크로 상대의 응수를 제한해요.'+reply
+ if([27,28,35,36].includes(m.to))return rankName(m.to)+'로 중앙을 점유했어요.'+reply
+ if('NB'.includes(m.piece[1])&&[0,7].includes(m.from>>3))return roles[m.piece[1]]+'을 '+rankName(m.to)+'에 전개했어요.'+reply
+ return (r.grade===9?'정석에 있는 진행이에요.':m.san+'의 예상 승점은 '+Math.round(100*chance(r.score))+'%예요.')+(r.best===r.score?reply:alt)
 }
 function analyze(moves,startIndex){
  const g=new ChessGame()
@@ -1438,11 +1592,19 @@ function analyze(moves,startIndex){
  }
 }
 let task=null
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){stopAnalysis();cancelAI();save()}
+ else{
+  if(bot())queue()
+  if(analyzing||statusNow.over&&popup.open&&$('#ratingPanel'))startAnalysis()
+ }
+})
 function stopAnalysis(){
  task?.stop?.()
  task=null
 }
 function startAnalysis(){
+ if(document.hidden)return
  const h=game.history.slice(),seq=h.map(m=>m.san)
  let i=0
  while(i<reports.length&&i<seq.length&&seq[i]===keys[i])i++
@@ -1458,9 +1620,11 @@ function startAnalysis(){
  reports.length=i;keys=seq
  if(i===seq.length)return
  const job=task={moves:h}
+ const prior=new ChessGame()
+ for(const move of h.slice(0,i))prior.play(move)
  function append(data){
   if(job!==task)return
-  reports.push(assess(data))
+  reports.push(assess(data,prior));prior.play(data.actual[0])
   if(statusNow.over)ratingPanel()
   if(analyzing){
    updateStats()
@@ -1514,12 +1678,13 @@ function openReport(){
  const h=game.history
  cursor=Math.max(0,(preview?.history.length||1)-1);alternative=false
  analyzing=true;document.querySelector('main').classList.add('studying');$('#report').hidden=false
- board.inert=true
+ resetStudy()
  $('#plies').innerHTML=h.map((m,n)=>(n%2?'':'<span>'+(n/2+1)+'.</span>')+'<button data-index="'+n+'">'+m.san+'<small></small></button>').join('')
  startAnalysis()
  paintReport()
 }
 function closeReport(){
+ resetStudy()
  if(!statusNow.over)stopAnalysis()
  analyzing=false;preview=null;board.inert=false
  document.querySelector('main').classList.remove('studying');$('#report').hidden=true
@@ -1532,11 +1697,11 @@ function updateStats(){
  $('#scores').innerHTML=['백','흑'].map((c,i)=>{
  const items=reports.filter((r,j)=>j%2===i&&r.grade!==5)
  const acc=items.length?accuracyOf(i).toFixed(1)+'%':'—'
- return '<div><div>'+c+' 정확도 <strong>'+acc+'</strong></div><small>최선'+items.filter(r=>!r.grade).length+' · 실수'+items.filter(r=>r.grade===3).length+' · 큰 실수'+items.filter(r=>r.grade===4).length+'</small></div>'
+ return '<div><div>'+c+' 정확도 <strong>'+acc+'</strong></div><small>최선'+items.filter(r=>r.best===r.score&&!r.forced).length+' · 실수'+items.filter(r=>r.grade===3).length+' · 대악수'+items.filter(r=>r.grade===4).length+'</small></div>'
  }).join('')
  const x=i=>(i+.5)*320/total
  const points=reports.map((r,i)=>x(i)+','+(26-23*Math.tanh(r.value/450)))
- const errorPoints=reports.map((r,i)=>r.grade>=3&&r.grade<=4?'<circle cx="'+x(i)+'" cy="'+points[i].split(',')[1]+'" r="3" fill="'+tones[r.grade]+'"/>':'').join('')
+ const errorPoints=reports.map((r,i)=>mistake(r)?'<circle cx="'+x(i)+'" cy="'+points[i].split(',')[1]+'" r="3" fill="'+tones[r.grade]+'"/>':'').join('')
  $('#chart').innerHTML='<svg viewBox="0 0 320 52" preserveAspectRatio="none"><path d="M0 26H320" stroke="#8475ae" stroke-dasharray="3 3"/><polyline points="0,26 '+points.join(' ')+'" fill="none" stroke="#d5baff" stroke-width="2"/>'+errorPoints+'<path stroke="#ffecae" stroke-width="2" d="M'+x(cursor)+' 0v52"/></svg>'
  document.querySelectorAll('#plies button').forEach((el,i)=>{
   const r=reports[i]
@@ -1545,18 +1710,94 @@ function updateStats(){
   const small=el.querySelector('small')
   if(!small.textContent){small.textContent=grades[r.grade];small.style.color=tones[r.grade]}
  })
- $('#nextError').disabled=!reports.some(r=>r.grade===3||r.grade===4)
+ $('#nextError').disabled=!reports.some(r=>mistake(r))
 }
+let retrying=false,pvTimer=0,step=0
+function resetStudy(){
+ clearTimeout(pvTimer);pvTimer=step=0;retrying=false;selected=-1;drag=null
+ board.inert=false;notes.clear()
+}
+function trySquare(i){
+ const g=preview
+ const choices=selected<0?[]:g.moves(selected).filter(x=>x.to===i)
+ const attempt=m=>{
+  if(uci(m)===uci(reports[cursor].line[0])){
+   resetStudy();alternative=true;showPosition();toast('정답! 추천 수를 찾았어요.')
+  }else{selected=-1;draw();toast('다른 수를 찾아보세요.')}
+ }
+ if(choices.length>1){
+  modal('승격할 기물 선택','<div class="promote">'+choices.map(m=>'<button data-promo="'+m.promotion+'">'+piece(g.turn+m.promotion)+roles[m.promotion]+'</button>').join('')+'</div>')
+  document.querySelectorAll('[data-promo]').forEach((b,j)=>b.onclick=()=>{popup.close();attempt(choices[j])})
+ }else if(choices.length)attempt(choices[0])
+ else{selected=selected===i||g.board[i]?.[0]!==g.turn?-1:i;draw()}
+}
+$('#retry').onclick=()=>{
+ const retry=!retrying
+ resetStudy();alternative=false;retrying=retry;showPosition()
+}
+$('#runLine').onclick=()=>{
+ const stop=!!step
+ resetStudy();alternative=true
+ if(stop)return showPosition()
+ const playNext=()=>{
+  step++;showPosition()
+  if(step<reports[cursor].line.length)pvTimer=setTimeout(playNext,950)
+ }
+ playNext()
+}
+function arrow(m,color,manual=false){
+ const a=flipped?63-m.from:m.from,b=flipped?63-m.to:m.to
+ const dx=b%8-a%8,dy=(b>>3)-(a>>3),len=Math.hypot(dx,dy)*100-28
+ board.insertAdjacentHTML('beforeend','<svg class="moveArrow'+(manual?' manual':'')+'" viewBox="0 0 800 800"><g transform="translate('+(50+100*(a%8))+' '+(50+100*(a>>3))+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')"><path fill="'+color+'" d="M0 -7 H'+(len-25)+' v-13 l25 20 -25 20v-13H0Z"/></g></svg>')
+}
+function markBoard(){
+ board.querySelectorAll('.manual').forEach(el=>el.remove())
+ board.querySelectorAll('.marked').forEach(el=>el.classList.remove('marked'))
+ for(const m of notes.values()){
+  if(m.from===m.to)board.children[flipped?63-m.to:m.to].classList.add('marked')
+  else arrow(m,'#ff922b',true)
+ }
+}
+let right=null
+board.oncontextmenu=e=>e.preventDefault()
+board.addEventListener('pointerdown',e=>{
+ if(e.button===2){
+  const i=indexOfSquare(e.target)
+  if(i!=null){e.preventDefault();right=+i;board.setPointerCapture(e.pointerId)}
+ }else if(e.button===0){notes.clear();markBoard()}
+})
+board.addEventListener('pointerup',e=>{
+ if(e.button!==2||right===null)return
+ const from=right,to=indexOfSquare(document.elementFromPoint(e.clientX,e.clientY))
+ right=null
+ if(to==null)return
+ const key=from+'_'+to
+ if(!notes.delete(key))notes.set(key,{from,to:+to})
+ markBoard()
+})
 function showPosition(){
  const r=reports[cursor],m=game.history[cursor],best=r?.line[0],chosen=alternative&&best?best:m
  preview=new ChessGame()
  for(let n=0;n<cursor;n++)preview.play(game.history[n])
- preview.play(chosen)
+ if(step)for(const move of r.line.slice(0,step))preview.play(move)
+ else if(!retrying)preview.play(chosen)
  draw()
- const a=flipped?63-chosen.from:chosen.from,b=flipped?63-chosen.to:chosen.to
- const dx=b%8-a%8,dy=(b>>3)-(a>>3),len=Math.hypot(dx,dy)*100-28
- const color=alternative?'#1e9d77':r&&r.grade>=3&&r.grade!==5?'#bf3358':'#4a41aa'
- board.insertAdjacentHTML('beforeend','<svg class="moveArrow" viewBox="0 0 800 800"><g transform="translate('+(50+100*(a%8))+' '+(50+100*(a>>3))+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')"><path fill="'+color+'" d="M0 -6 H'+(len-25)+' v-12 l25 18 -25 18v-12H0Z"/></g></svg>')
+ const score=r?(alternative||retrying?(cursor%2?-1:1)*r.best:r.value):0
+ const meter=$('#meter')
+ meter.style.setProperty('--white',(100*chance(score))+'%')
+ meter.classList.toggle('reverse',flipped)
+ meter.title=evaluation(score)
+ meter.hidden=!r||retrying
+ if(!retrying&&!step&&r){
+  if(!alternative&&mistake(r))arrow(m,'#cb284b')
+  if(alternative||uci(best)!==uci(m)||!mistake(r))arrow(best,'#15875b')
+  const grade=alternative?0:r.grade
+  board.children[flipped?63-chosen.to:chosen.to].insertAdjacentHTML('beforeend','<span class="stamp" style="background:'+tones[grade]+'" title="'+grades[grade]+'">'+symbols[grade]+'</span>')
+ }
+ $('#retry').disabled=!r||!mistake(r)
+ $('#retry').textContent=retrying?'풀이 종료':'다시 풀기'
+ $('#runLine').disabled=!r||retrying
+ $('#runLine').textContent=step?'■ 재생 종료':'▶ 추천 수순'
  $('#verdict').textContent=(1+(cursor>>1))+(cursor%2?'... ':'. ')+m.san+' · '+(r?grades[r.grade]:'분석 중')
  $('#verdict').style.color=r?tones[r.grade]:'#fff'
  $('#explain').textContent=r?explain(r):'로젤이 다음 수를 계산하고 있어요.'
@@ -1568,21 +1809,43 @@ function showPosition(){
  $('#better').setAttribute('aria-pressed',alternative)
  $('#variation').textContent=r?(r.fish?'SF':'기본')+' 깊이 '+r.depth+' · '+(alternative?r.line:r.actual).slice(0,5).map(m=>m.san).join('  '):''
  $('#prev').disabled=!cursor;$('#next').disabled=cursor===keys.length-1
+ if(retrying){
+  $('#verdict').textContent=side(preview.turn)+' 차례 · 다시 풀기'
+  $('#explain').textContent='판에서 추천 수를 직접 두세요. 원래 대국에는 반영되지 않아요.'
+  $('#better').textContent='정답 보기';$('#variation').textContent='';$('#evaluation').textContent='—'
+ }else if(step){
+  $('#variation').textContent=step+' / '+r.line.length+' · '+r.line.slice(Math.max(0,step-4),step).map(x=>x.san).join(' ')
+  $('#explain').textContent=r.line.slice(0,step).map(x=>x.san).slice(-5).join(' → ')
+  $('#evaluation').textContent='첫 수 기준 '+evaluation(score)
+  $('#verdict').textContent='추천 진행 · '+r.line[step-1].san
+ }
  const active=$('#plies .present'), box=$('#plies')
  if(active)box.scrollTop=active.offsetTop-(box.clientHeight-active.offsetHeight)/2
 }
 function paintReport(){updateStats();showPosition()}
 function navigate(i){
+ resetStudy()
  cursor=Math.max(0,Math.min(i,keys.length-1));alternative=false;paintReport()
 }
 $('#reviewBtn').onclick=()=>openReport()
 $('#exitReview').onclick=closeReport
 $('#prev').onclick=()=>navigate(cursor-1)
 $('#next').onclick=()=>navigate(cursor+1)
-$('#reviewFlip').onclick=()=>{flipped=!flipped;showPosition()}
-$('#actual').onclick=()=>{alternative=false;showPosition()}
-$('#better').onclick=()=>{alternative=true;showPosition()}
+$('#reviewFlip').onclick=()=>{selected=-1;flipped=!flipped;showPosition()}
+$('#actual').onclick=()=>{resetStudy();alternative=false;showPosition()}
+$('#better').onclick=()=>{resetStudy();alternative=true;showPosition()}
 $('#plies').onclick=e=>{let el=e.target.closest('button');if(el)navigate(+el.dataset.index)}
+let scrub=null
+$('#chart').onpointerdown=e=>{
+ if(e.button!==0)return
+ e.currentTarget.setPointerCapture(e.pointerId);scrub=e.pointerId
+}
+$('#chart').onpointerup=$('#chart').onpointercancel=()=>scrub=null
+$('#chart').onpointermove=e=>{
+ if(scrub!==e.pointerId)return
+ const b=e.currentTarget.getBoundingClientRect(),index=Math.floor((e.clientX-b.left)*keys.length/b.width)
+ if(index!==cursor)navigate(index)
+}
 $('#chart').onclick=e=>{
  const rect=e.currentTarget.getBoundingClientRect()
  navigate(e.detail?Math.floor((e.clientX-rect.left)*keys.length/rect.width):cursor+1)
@@ -1590,7 +1853,7 @@ $('#chart').onclick=e=>{
 $('#nextError').onclick=()=>{
  for(let offset=1;offset<=keys.length;offset++){
   const i=(cursor+offset)%keys.length
-  if([3,4].includes(reports[i]?.grade)){navigate(i);return}
+  if(mistake(reports[i])){navigate(i);return}
  }
 }
 document.addEventListener('keydown',e=>{
@@ -1599,8 +1862,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();navigate(cursor+(e.key==='ArrowLeft'?-1:1))}
 })
 $('#aboutReview').onclick=()=>modal('분석과 레이팅',`
-<p>SF는 Stockfish 17.1 Lite예요. 기기에서 최대 깊이 14까지 탐색해요. 엔진을 못 불러오면 기본 엔진이 최대 깊이 5까지 계산해요. 분석 깊이에 따라 추천은 달라질 수 있어요.</p>
-<p>형세는 백 기준이에요. 1점은 폰 한 개 정도예요. 추천 수보다 0.45점 낮으면 부정확, 1점부터 실수, 2.5점부터 큰 실수예요. 강제 메이트를 놓치거나 허용해도 큰 실수예요.</p>
+<p>SF는 Stockfish 17.1 Lite예요. 기기에서 최대 깊이 15까지 탐색해요. 엔진을 못 불러오면 기본 엔진이 최대 깊이 5까지 계산해요. 분석 깊이에 따라 추천은 달라질 수 있어요.</p>
+<p>형세는 백 기준이에요. 1점은 폰 한 개 정도예요. 예상 승점 손실이 4.5%p부터 부정확, 12%p부터 실수, 26%p부터 대악수예요. 메이트 허용이나 이길 기회를 놓친 경우는 별도로 봐요. 희생과 차선수 격차, 등록된 오프닝도 반영하는 자체 판정이에요. 왼쪽 바는 백과 흑의 상대적 우세를 나타내요.</p>
 <p>정확도는 각 수로 잃은 예상 승점 비율을 100 × exp(−5 × 손실)로 환산한 평균이에요. 강제 수는 빼고 분석된 수만 집계해요.</p>
 <p>내 레이팅은 1000점부터 시작해요. 로젤과의 점수 차로 기대 승점을 구해 실제 승점과의 차이에 32를 곱해 반영해요. ${rulesText}</p>
 <p>게임 레이팅은 두 레이팅의 평균에 승리 시 200점을 더하고 패배 시 200점을 빼요. 2인 대전 기준은 1000점이에요. 분석 후에는 대국 길이에 따라 정확도를 최대 60% 반영해요. 짧은 대국일수록 오차가 커요. 공인 레이팅과는 별개예요.</p>
